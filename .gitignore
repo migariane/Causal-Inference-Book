@@ -6,3 +6,6 @@
 .DS_Store
 
 **/*.quarto_ipynb
+
+# Stale Quarto per-chapter render artifacts
+chapters/*/index_files/
