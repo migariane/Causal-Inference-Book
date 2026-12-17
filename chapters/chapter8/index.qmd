@@ -1,7 +1,7 @@
 # Sensitivity analysis {#sec-sensitivity}
 
-In the process of causal inference, we frequently try to estimate the population effect of a binary treatment on an outcome variable by comparing the means of potential outcomes $Y(1)$and$Y(0)$, where $Y(t)$is the (bounded) outcome of a random individual under treatment$A$, [@neyman23app; @rubin74potential]." This contrast, known as the *Average Treatment Effect (ATE)*, must be identified from observational data (i.e., non-experimental investigations) based on untestable hypotheses, i.e., consistency, conditional ignorability, exchangeability or independence, and positivity.
-Under these assumptions, the ATE is identified from the observed data distribution via the *g formula*:
+In the process of causal inference, we frequently try to estimate the population effect of a binary treatment on an outcome variable by comparing the means of potential outcomes $Y(1)$ and $Y(0)$, where $Y(t)$ is the (bounded) outcome of a random individual under treatment $A$, [@neyman23app; @rubin74potential]. This contrast, known as the *Average Treatment Effect (ATE)*, must be identified from observational data (i.e., non-experimental investigations) based on untestable hypotheses, i.e., consistency, conditional ignorability, exchangeability or independence, and positivity.
+Under these assumptions, the ATE is identified from the observed data distribution via the *g-formula*:
 $$
 \begin{aligned}
 \textit{ATE} &= \int_w \Big\{E[Y \mid A=1, \textbf{W=w}] - E[Y \mid A=0, \textbf{W=w}] \Big\} dF(w),
@@ -9,18 +9,18 @@ $$
 $$
  {#eq-ace}
 
-where $F(\cdot)$denotes the cumulative distribution function of$w$.
+where $F(\cdot)$ denotes the cumulative distribution function of $w$.
 
-Using $n$independent and identically distributed copies of$O=(W, A, Y)$, many methods have been developed to draw inference about the ATE functional, e.g., propensity score matching [@rosenbaum83propensity], g-computation [@robins86new], (stabilized) inverse probability weighting [@hernan2006estimating], augmented inverse probability weighting [@robins94estimation], and targeted maximum likelihood [@van2006targeted] as seen in the previous chapters.
+Using $n$ independent and identically distributed copies of $O=(W, A, Y)$, many methods have been developed to draw inference about the ATE functional, e.g., propensity score matching [@rosenbaum83propensity], g-computation [@robins86new], (stabilized) inverse probability weighting [@hernan2006estimating], augmented inverse probability weighting [@robins94estimation], and targeted maximum likelihood [@van2006targeted] as seen in the previous chapters.
 
-The conditional *conditional independence assumption* states that there exists a set of measured pre-treatment covariates (**W**) such that treatment is conditionally independent of the potential outcomes given **W**, i.e.,
+The *conditional independence assumption* states that there exists a set of measured pre-treatment covariates (**W**) such that treatment is conditionally independent of the potential outcomes given **W**, i.e.,
 $$
 Y(a) \perp A \mid \textbf{W} \quad \text{ for } a=0,1;
 $$ {#eq-ci}
 
 implies that there are no unmeasured confounders (**U**) between treatment and outcome.
 
-In sensitivity analysis from observational studies targeting the study of causal relationships, the robustness of inference to potential unmeasured confounding is always needed and considered crucial. In this chapter, we aim to briefly review the literature on sensitivity analysis in causal inference and provide a computational overview of the current methods for evaluating the sensitivity of the analysis to the unmeasured confounding assumption about the ATE (@eq-ci).
+In observational studies of causal relationships, assessing the robustness of inference to potential unmeasured confounding is essential. This chapter briefly reviews the literature on sensitivity analysis in causal inference and provides a computational overview of current methods for evaluating the sensitivity of the ATE (@eq-ci) to the unmeasured confounding assumption.
 
 ## Overview of methods for sensitivity analysis in causal inference
 
@@ -32,16 +32,16 @@ The E-value was first introduced [@ding2016sensitivity]. The authors proposed a 
 
 Rosenbaum's [@rosenbaum1987sensitivity] method identified the smallest $\Gamma$ ensuring the ATE cannot be deemed "statistically significant" within matched studies [@tan2006distributional], and Zhao et al. [@zhao2019sensitivity] established ATE bounds by comparing the odds of receiving treatment with both measured and unmeasured confounders versus only measured confounders. Recent advancements by Dorn et al. [@dorn2022sharp; @dorn2021doubly] have further refined these bounds. The final bounds are expressed in a closed form, incorporating the observed propensity score, a specific transformed-outcome regression, and conditional quantiles of the outcome given treatment and covariates.
 
-Moreover, [@dorn2021doubly] demonstrated that estimators for these bounds can be developed that remain valid---though somewhat conservative---even when the conditional quantiles are improperly specified, provided that at least one of the other two nuisance functions is estimated consistently. Other methods, such as those described by [@diaz2013sensitivity] and [@diaz2018sensitivity], involve deriving bounds on the Average Treatment Effect (ATE) by limiting the difference in mean potential outcomes between patients who received treatment and those who received control, considering covariates. [@bonvini2022sensitivity] utilized a contamination model to provide bounds on the ATE by limiting the fraction of units influenced by unmeasured confounding.
-The following two sections focus on the E-value (developed in both Stata and R statistical software) and the Conditional C-dependence (only available in Stata) from a computationally applied perspective.
+[@dorn2021doubly] demonstrated that estimators for these bounds can be developed that remain valid---though somewhat conservative---even when the conditional quantiles are improperly specified, provided that at least one of the other two nuisance functions is estimated consistently. Other methods, such as those described by [@diaz2013sensitivity] and [@diaz2018sensitivity], involve deriving bounds on the Average Treatment Effect (ATE) by limiting the difference in mean potential outcomes between patients who received treatment and those who received control, considering covariates. [@bonvini2022sensitivity] utilized a contamination model to provide bounds on the ATE by limiting the fraction of units influenced by unmeasured confounding.
+The following two sections focus on the E-value (developed in both Stata and R statistical software) and the conditional c-dependence (only available in Stata) from a computationally applied perspective.
 
 ## The E-value
 
-The E-value is the minimum strength of a causal effect, on the RR scale, that an unmeasured confounder would need to have with both the treatment (E) and the outcome (D) to fully explain away a specific treatment-outcome association, conditional on the measured covariate (note that before we defined the treatment or exposure as (A) and the outcome as (Y). We decide to introduce here E and D to match the software convenctions further presented in this section). The E-value makes no assumptions on whether the unmeasured confounders (U) are binary, continuous, or categorical, on how they are distributed, or on the number of confounders, and it can be applied to several common outcome types and estimands in observational research. A large E-value implies that considerable unmeasured confounding would be needed to explain away an effect estimate. A small E-value implies little unmeasured confounding would be needed to explain away an effect estimate. Further developments [@vanderweele2011bias] introduced a general "bias" formula for the difference between the possibly incorrect expression for the ATE under no unmeasured confounding and the correct expression for the ATE when accounting for both measured and unmeasured confounding in terms of many sensitivity parameters.
+The E-value is the minimum strength of a causal effect, on the RR scale, that an unmeasured confounder would need to have with both the treatment (E) and the outcome (D) to fully explain away a specific treatment-outcome association, conditional on the measured covariates (recall that we previously defined treatment, or exposure, as A and the outcome as Y; here we introduce E and D to match the software conventions used later in this section). The E-value makes no assumptions on whether the unmeasured confounders (U) are binary, continuous, or categorical, on how they are distributed, or on the number of confounders, and it can be applied to several common outcome types and estimands in observational research. A large E-value implies that considerable unmeasured confounding would be needed to explain away an effect estimate, whereas a small E-value implies that little would be needed. Further developments [@vanderweele2011bias] introduced a general "bias" formula for the difference between the possibly incorrect expression for the ATE under no unmeasured confounding and the correct expression for the ATE when accounting for both measured and unmeasured confounding in terms of many sensitivity parameters.
 
-To facilitate these sensitivity analyses, an R package ("EValue")[@Mathur2018] was developed and also an online E-value calculator is online available at [https://mmathur.shinyapps.io/evalue/](https://mmathur.shinyapps.io/evalue/) that computes E-values for a variety of outcome measures.
+To facilitate these sensitivity analyses, an R package ("EValue") [@Mathur2018] was developed, along with an online E-value calculator available at [https://mmathur.shinyapps.io/evalue/](https://mmathur.shinyapps.io/evalue/) that computes E-values for a variety of outcome measures.
 
-The E-value seminal publication considered the historical study conducted by Hammond and Horn[@Hammond1958] as an example to describe it. The study focused on the tobacco effect on lung cancer with a point estimate of the observed RR of cigarette smoking on lung cancer of 10.73 (95% CI 8.02, 14.36). Based on it we will illustrate the use of the R package to evaluate the effect of a common genetic confounder (U) on the observed RR of the treatment or exposure (E) on the outcome (D) using a set of boxes including the code and a detailed commented explanation.
+The seminal E-value publication used the historical study by Hammond and Horn [@Hammond1958] as an example. The study examined the effect of cigarette smoking on lung cancer, with an observed RR of 10.73 (95% CI 8.02, 14.36). Based on this study, we illustrate the use of the R package to evaluate the effect of a common genetic confounder (U) on the observed RR of the treatment or exposure (E) on the outcome (D), using a set of boxes that include code and detailed commented explanations.
 
 **Box 8.1 (R):** E-value for shifting a binary exposure under different scenarios
 ```r
@@ -67,7 +67,7 @@ bias_plot(10.73, xmax = 40)
 
 ![E-value upper bound](figures/Evalue.png){#fig-e-value-upper-bound fig-align="center"}
 
-This tells us, for example, that if the exposure-confounder parameter $RR_{EU}$were 15, meaning that the confounder(s) is 15 times more likely among smokers, the$RR_{UD}$ for the confounder outcome relationship parameter would have to be about 40 for it to even be possible that confounding explains the entire observed association.
+This tells us, for example, that if the exposure-confounder parameter $RR_{EU}$ were 15, meaning that the confounder(s) is 15 times more likely among smokers, the $RR_{UD}$ for the confounder-outcome relationship parameter would have to be about 40 for confounding to fully explain the observed association.
 
 It is also possible to plot the lower bound of the confidence interval
 
@@ -76,11 +76,11 @@ It is also possible to plot the lower bound of the confidence interval
 bias_plot(8.02, xmax = 40)
 ```
 
-which we calculated an E-value of 15.52 for the above.
+For the lower bound, we calculate an E-value of 15.52.
 
 ![E-value lower bound](figures/Evalue2.png){#fig-e-value-lower-bound fig-align="center"}
 
-Scholars may evaluate the potential for confounding influences to alter the observed relationship to any other value, such as diminishing the observed relationship to a true causal effect that lacks scientific significance or amplifying a near-null observed relationship to one of scientific importance. For instance, to adjust an observed relative risk of 3.5 down to a true causal relative risk of 2.5, the E-value is 2.15. This represents the smallest amount of unmeasured confounding necessary to shift both the estimate and confidence interval toward your defined true value instead of the null value (Box 8.4).
+Scholars may evaluate the potential for confounding influences to alter the observed relationship to any other value, such as diminishing the observed relationship to a true causal effect that lacks scientific significance or amplifying a near-null observed relationship to one of scientific importance. For instance, to adjust an observed relative risk of 3.5 down to a true causal relative risk of 2.5, the E-value is 2.15. This represents the smallest amount of unmeasured confounding necessary to shift both the estimate and confidence interval toward the specified true value instead of the null value (Box 8.4).
 
 **Box 8.4 (R):** Computing the E-value from observed risk ratio and CI limits
 ```r
@@ -101,28 +101,28 @@ evalue rr 10.73, lcl(8.02) ucl(14.36) figure
 
 ## Conditional c-dependence
 
-In causal inference, a fundamental question is determining and estimating how a treatment variable **A** influences an outcome variable **Y**. A frequently adopted assumption for identifying these effects is unconfoundedness, also referred to as selection on observables, conditional independence, ignorability, or exogenous selection. This assumption is non-falsifiable, as the data itself cannot confirm its validity. However, researchers often question: How crucial is this assumption for their analyses? In other words, how robust are the results derived under the conditional independence assumption?
+In causal inference, a fundamental question is determining and estimating how a treatment variable **A** influences an outcome variable **Y**. A frequently adopted assumption for identifying these effects is unconfoundedness, also referred to as selection on observables, conditional independence, ignorability, or exogenous selection. This assumption is non-falsifiable, as the data themselves cannot confirm their validity. However, researchers often question: How crucial is this assumption for their analyses? In other words, how robust are the results derived under the conditional independence assumption?
 
-In their work, [@Masten18] present theoretical findings aimed at addressing this question. They introduce the concept of conditional partial independence, which is a relaxation of full conditional independence. The focus is on a specific type of assumption known as **conditional c-dependence**, quantifying deviations from conditional independence using a parameter c. When c is positive, conditional independence is only partial, preventing precise determination of treatment effect parameters such as ATE or ATT, resulting in bounded estimates instead. [@Masten18] describe these bounds as dependent on **C**, with smaller c leading to tighter bounds and larger c producing wider ones. The extent of these bounds, and thus the sensitivity of results, is influenced by the data. The paper by [@Masten24] explains the estimation strategy used from an applied computational perspective by using a Stata package named **tesensitivity**.
+In their work, [@Masten18] present theoretical findings aimed at addressing this question. They introduce the concept of conditional partial independence, which is a relaxation of full conditional independence. The focus is on a specific type of assumption known as **conditional c-dependence**, quantifying deviations from conditional independence using a parameter c. When c is positive, conditional independence is only partial, preventing precise determination of treatment effect parameters such as ATE or ATT, resulting in bounded estimates instead. [@Masten18] describe these bounds as dependent on **c**, with smaller c leading to tighter bounds and larger c producing wider ones. The extent of these bounds, and thus the sensitivity of results, is influenced by the data. The paper by [@Masten24] explains the estimation strategy from an applied computational perspective, using a Stata package named **tesensitivity**.
 
 To define conditional c-dependence, we first define the following random variables:
 
-- $Y^{a}$: the potential outcome for a given treatment$a \in\{0,1\}$
+- $Y^{a}$: the potential outcome for a given treatment $a \in\{0,1\}$
 - $A$ : the treatment
 - $W$ : a vector of covariates
 - $Y$ : the observed outcome
 
-The observed outcome satisfies by consistency
+By consistency, the observed outcome satisfies
 $$
 Y = (1-A) Y^{0} + A Y^{1}.
 $$
-Rather than observing the full data generating process, $(Y^{0}, Y^{1}, A, Y)$, we only observe: O=(Y, A, W).
+Rather than observing the full data-generating process, $(Y^{0}, Y^{1}, A, Y)$, we only observe: O=(Y, A, W).
 
-We say that $A$is conditionally c-dependent with$Y^{a}$given$W$ if:
+We say that $A$ is conditionally c-dependent with $Y^{a}$ given $W$ if:
 $$
 \textbf{supp} \underset{y_{a} \in \operatorname{supp}(Y^{a}\mid W=w)}{\left|\mathbb{P}\left(A=1 \mid Y^{a}=a, W=w\right)-\mathbb{P}(A=1 \mid W=w)\right|} \leq c,
 $$
-for all $w$in$\operatorname{supp}(\mathbf{W})$.
+for all $w$ in $\operatorname{supp}(\mathbf{W})$.
 
 Under this assumption, the identified set for a treatment effect statistic will be a closed interval, which depends on c and the distribution of O=(Y, A, W).
 
@@ -132,7 +132,7 @@ Employing a Stata excerpt dataset from [@Cattaneo2010] and [@almond2005costs], a
 
 Treatment-effects modeling serves as a vital method for deriving causal effects akin to those from experiments, even when working with observational data. While conducting an experiment would be ideal, such endeavors are often impractical due to ethical or financial constraints. For instance, consider assessing the impact of cigarette smoking (the intervention) on infant birthweight (the resultant outcome). Ideally, an experiment would involve selecting a representative group of pregnant women, dividing them into a control group instructed not to smoke and a treatment group required to smoke a designated number of cigarettes each day.
 
-Consider addressing this question by employing the Stata command **teffects**. To ensure our estimates are reliable, it is crucial to confirm that when we account for observable characteristics, it appears as though pregnant mothers were randomly distributed between control and treatment groups. We model the birthweight (bweight) as a function of the number of prenatal visits (nprenatal), whether the mother is married (mmarried), whether this baby is her first pregnancy (fbaby), and maternal education (medu). The treatment, smoking during pregnancy (mbsmoke), is modeled as a function of the same variables and concerning whether the mother consumed alcohol during her pregnancy.  For reference, we start by estimating the ATE of these experimental and non-experimental samples based on maternal smoking using the **eltmle** Stata package. [@Luque-Fernandez2019] (Box 8.6)
+Consider addressing this question by employing the Stata command **teffects**. To ensure our estimates are reliable, it is crucial to confirm that when we account for observable characteristics, it appears as though pregnant mothers were randomly distributed between control and treatment groups. We model the birthweight (bweight) as a function of the number of prenatal visits (nprenatal), whether the mother is married (mmarried), whether this baby is her first pregnancy (fbaby), and maternal education (medu). The treatment, smoking during pregnancy (mbsmoke), is modeled as a function of the same variables and concerning whether the mother consumed alcohol during her pregnancy. For reference, we start by estimating the ATE of these experimental and non-experimental samples based on maternal smoking using the **eltmle** Stata package. [@Luque-Fernandez2019] (Box 8.6)
 
 **Box 8.6 (Stata):** ATE using teffects and eltmle
 
@@ -246,7 +246,7 @@ Outcome variable : bweight
 -------------------------------------
 ```
 
-The grid of values show that the breakdown point computation for c is 0.077. Remember that the breakdown point is the maximum value of c under which the conclusion still holds. For example, if we consider the conclusion that the ATE is negative as in our example, then the breakdown point is the minimum value of c such that 0 is included in the identified 95% CI for the ATE in the set. The package also includes tools to visualize the analysis, interpret the scale of c-dependence, and compare results of multiple sensitivity analyses. Note that the value of c is small indicating weak unconfoundeness assumption based on the observed data.
+The output reports a breakdown point of 0.058; in the printed grid, which is evaluated at discrete values of c, 0.077 is the first value at which 0 enters the identified set. Remember that the breakdown point is the maximum value of c under which the conclusion still holds. For example, if we consider the conclusion that the ATE is negative as in our example, then the breakdown point is the minimum value of c such that 0 is included in the identified 95% CI for the ATE in the set. The package also includes tools to visualize the analysis, interpret the scale of c-dependence, and compare results of multiple sensitivity analyses. Note that the value of c is small, indicating a weak unconfoundedness assumption based on the observed data.
 
 **Box 8.8 (Stata):** tesensitivity visual tools: cpiplot
 
@@ -260,10 +260,11 @@ tesensitivity cpiplot
 
 Sensitivity analysis is an essential component of any causal inference from observational data. While methods such as the g-formula, IPW, and TMLE address confounding by measured covariates, the assumption of no unmeasured confounding is fundamentally untestable. Sensitivity analysis quantifies how robust study conclusions are to violations of this assumption.
 
-This chapter has introduced three complementary approaches:
+This chapter has introduced two complementary approaches:
 - The **E-value** provides an intuitive, scale-free metric: the minimum strength of association an unmeasured confounder would need to have with both treatment and outcome to explain away the observed effect. Its simplicity makes it accessible to non-specialist audiences.
 - The **conditional c-dependence** approach, implemented in the `tesensitivity` package, offers a more flexible framework that conditions on measured covariates, providing refined bounds.
-- Both methods complement — rather than replace — careful study design, thorough confounder measurement, and rigorous primary analysis.
+
+Both methods complement, rather than replace, careful study design, thorough confounder measurement, and rigorous primary analysis.
 
 Key takeaways from this chapter:
 - No observational study can prove that all confounders have been measured.

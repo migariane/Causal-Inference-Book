@@ -4,11 +4,11 @@
 
 ### Motivation: Why Double Robustness Matters
 
-In earlier chapters, we explored several foundational methods for estimating causal effects in observational studies, including regression adjustment, propensity score methods, inverse probability of treatment weighting (IPTW), and the g-formula. Each of these methods relies on correctly specifying a model -- whether that be a model for the outcome, the treatment assignment, or the joint distribution of covariates, treatment, and outcome.
+In earlier chapters, we explored several foundational methods for estimating causal effects in observational studies, including regression adjustment, propensity score methods, inverse probability of treatment weighting (IPTW), and the g-formula. Each of these methods relies on correctly specifying a model, whether that be a model for the outcome, the treatment assignment, or the joint distribution of covariates, treatment, and outcome.
 
 However, in real-world applications, it is often difficult to know whether the chosen model is correct. Model misspecification is a pervasive concern that can lead to biased estimates and invalid inference. This motivates the need for methods that offer greater protection against such misspecification.
 
-Double-robust estimators are designed with this challenge in mind. They combine models for both the treatment assignment (e.g., the propensity score) and the outcome. Remarkably, they are consistent and asymptotically unbiased if *either* the treatment model *or* the outcome model is correctly specified---not necessarily both. This property makes double-robust methods particularly appealing in applied settings, offering a safeguard when uncertainty about model specification is high.
+Double-robust estimators are designed with this challenge in mind. They combine models for both the treatment assignment (e.g., the propensity score) and the outcome, and are consistent and asymptotically unbiased if *either* the treatment model *or* the outcome model is correctly specified---not necessarily both. This property makes double-robust methods particularly appealing in applied settings, offering a safeguard when uncertainty about model specification is high.
 
 In the sections that follow, we will build on the concepts introduced in previous chapters to develop and understand double-robust estimators, starting with the intuition behind them and proceeding to concrete implementations.
 
@@ -19,7 +19,7 @@ An estimator is said to be *double robust* if it yields a consistent estimate of
 1. The model for the outcome given treatment and covariates, $\mathbb{E}[Y \mid A, X]$, is correctly specified, or
 2. The model for the treatment assignment mechanism, i.e., the propensity score $e(X) = \mathbb{P}(A = 1 \mid X)$, is correctly specified.
 
-In contrast to singly robust estimators---such as ordinary regression or IPW---double-robust methods incorporate information from both models, and the estimator remains valid if at least one is correctly specified.
+In contrast to singly robust estimators, such as ordinary regression or IPW, double-robust methods incorporate information from both models, and the estimator remains valid if at least one is correctly specified.
 
 More formally, suppose we are interested in estimating the average treatment effect (ATE):
 $$
@@ -37,7 +37,7 @@ If either the propensity score model $\hat{e}(X)$ or the outcome regression $\ha
 
 Double-robust estimators are particularly useful when neither the outcome model nor the treatment model can be confidently specified. In applied settings, both models are often estimated using flexible techniques such as machine learning, which are prone to bias if overfit or miscalibrated. By combining two potentially misspecified models, double-robust estimators reduce the reliance on any single model being perfectly correct.
 
-Moreover, these estimators naturally accommodate semiparametric modeling strategies. For example, one can use logistic regression for the propensity score and nonparametric regression for the outcome model, or vice versa. The result is a flexible and robust framework for estimating causal effects even under model uncertainty.
+These estimators also naturally accommodate semiparametric modeling strategies. For example, one can use logistic regression for the propensity score and nonparametric regression for the outcome model, or vice versa, producing a framework for estimating causal effects even under model uncertainty.
 
 Another key benefit is the built-in structure for diagnostic checking. If both models are suspect, the double-robust estimator may still be biased, but it can help highlight when one model strongly dominates or conflicts with the other.
 
@@ -47,20 +47,20 @@ Double-robust estimators are part of the broader class of semiparametric efficie
 
 This efficiency property sets double-robust estimators apart from singly robust methods. For example, inverse probability weighting tends to have high variance, particularly when propensity scores are close to 0 or 1. Regression-based estimators may have low variance but can be severely biased if the regression model is incorrect. Double-robust methods strike a balance: they are consistent under weaker assumptions and can be more efficient when both models are well specified.
 
-In summary, double-robust estimators are appealing in practice because they offer:
+Double-robust estimators are appealing in practice because they offer:
 
 - Consistency under either a correctly specified treatment or outcome model,
 - The potential for efficiency when both models are correct,
 - Robustness to model misspecification, and
 - Flexibility to incorporate machine learning.
 
-We give a formal introduction to double robust estimation from an chronological perspective and explain the value of double robustness when using flexible data-adaptive methods for inverse probability weighting or regression adjustment introducing to one of the most novel double robust methods for causal inference i.e., Targeted Maximum Likelihood Estimation. Finally, we provide a comparison of all classical and more recent methods via a Monte Carlo simulation and discuss pro and cons of the new approaches and interesting ways to continue developing and improving causal inference.
+We introduce double-robust estimation from a chronological perspective and explain the value of combining flexible, data-adaptive methods for inverse probability weighting and regression adjustment. This leads to one of the most important double-robust methods for causal inference: Targeted Maximum Likelihood Estimation. We then compare classical and more recent methods via a Monte Carlo simulation and discuss the advantages and limitations of each approach, along with directions for future development in causal inference.
 
 ## Inverse Probability of Treatment Weighting with Regression Adjustment
 
 ### Description of the Method
 
-Combining inverse probability weighting (IPW) with outcome regression adjustment provides a straightforward way to construct a double-robust estimator. The idea is to use both models---the propensity score model and the outcome regression model---simultaneously to mitigate the risk of misspecification in either.
+Combining inverse probability weighting (IPW) with outcome regression adjustment provides a straightforward way to construct a double-robust estimator. The idea is to use both models (the propensity score model and the outcome regression model) simultaneously to mitigate the risk of misspecification in either.
 
 This approach is often used in practice because it is easy to implement using standard regression software, and it provides some protection against model misspecification while avoiding the more complex steps involved in targeted learning (see TMLE). In particular, it can be viewed as a preliminary or intermediate method that builds intuition for more advanced estimators like AIPW and TMLE.
 
@@ -78,7 +78,7 @@ The estimator is consistent if either the propensity score model or the outcome 
 
 However, when both models are misspecified, the estimator may be biased. In practice, even small violations of model assumptions can introduce bias, especially in finite samples. This reinforces the importance of using flexible models, performing diagnostics, and conducting sensitivity analyses.
 
-Another important consideration is **variance inflation**. If the estimated propensity scores are close to 0 or 1, the corresponding weights become large, leading to instability in the estimator. This issue---known as near-violation of the positivity assumption---can be addressed through weight truncation, stabilized weights, or the use of more robust estimators like TMLE.
+Another important consideration is **variance inflation**. If the estimated propensity scores are close to 0 or 1, the corresponding weights become large, leading to instability in the estimator. This issue, known as near-violation of the positivity assumption, can be addressed through weight truncation, stabilized weights, or the use of more robust estimators like TMLE.
 
 ### Implementation in R and Stata
 
@@ -146,9 +146,9 @@ The regression + IPW estimator is widely used in epidemiology, economics, and he
 
 This approach is also used in high-dimensional settings, such as genomic studies or electronic health records, where traditional model diagnostics are less reliable and model misspecification is more likely. In such contexts, ensemble learners (e.g., Super Learner) can be used to estimate nuisance functions, and the double-robust estimator remains valid as long as at least one learner captures the truth.
 
-Additionally, the regression + IPW estimator forms the foundation for more advanced estimators such as AIPW and TMLE. Understanding its structure provides essential insight into the efficient influence function framework and semiparametric causal inference more broadly.
+The regression + IPW estimator also forms the foundation for more advanced estimators such as AIPW and TMLE, and understanding its structure provides essential insight into the efficient influence function framework and semiparametric causal inference more broadly.
 
-In summary, IPW + outcome regression is a powerful, flexible, and interpretable tool in the causal inference toolbox, particularly useful in observational studies where untestable assumptions are the norm and robustness is paramount.
+IPW combined with outcome regression remains a practical tool in the causal inference toolbox, particularly in observational studies where untestable assumptions are the norm.
 
 ## Augmented Inverse Probability of Treatment Weighting
 
@@ -168,9 +168,9 @@ The second part of the expression inside the summation pertains to the control g
 
 Taken together, this expression combines inverse probability weighting with model-based outcome predictions to reduce variance and mitigate bias. The estimator remains consistent provided either the propensity score model or the outcome model is correctly specified, offering what is referred to as "double robustness."
 
-Taking a deeper look into AIPTW. The Augmented Inverse Probability of Treatment Weighting (AIPTW) estimator extends the standard IPTW framework by incorporating an additional term designed to correct for potential misspecification of the treatment model. If the model for the treatment assignment is correctly specified, this augmentation term contributes negligible bias as sample size increases, resulting in an estimator that simplifies to IPTW. This makes AIPTW more efficient in large samples compared to IPTW. Nonetheless, like IPTW, AIPTW suffers from instability when the estimated propensity scores are close to 0 or 1, which indicates a violation of the positivity assumption.
+We now take a deeper look at AIPTW. The Augmented Inverse Probability of Treatment Weighting (AIPTW) estimator extends the standard IPTW framework by incorporating an additional term designed to correct for potential misspecification of the treatment model. If the model for the treatment assignment is correctly specified, this augmentation term contributes negligible bias as sample size increases, resulting in an estimator that simplifies to IPTW. This makes AIPTW more efficient in large samples compared to IPTW. Nonetheless, like IPTW, AIPTW suffers from instability when the estimated propensity scores are close to 0 or 1, which indicates a violation of the positivity assumption.
 
-AIPTW uses information from both the treatment model and the outcome model. The augmentation term, which has expectation zero under correct model specification, depends on the estimated propensity score and the predicted outcomes from a regression model. Because of this dual reliance, AIPTW achieves consistency for the average treatment effect (ATE) as long as at least one of the two models---the treatment mechanism or the outcome regression---is correctly specified. This property is the foundation of its double-robustness [@Robins1994; @Bang2005; @Kang2007].
+AIPTW uses information from both the treatment model and the outcome model. The augmentation term, which has expectation zero under correct model specification, depends on the estimated propensity score and the predicted outcomes from a regression model. Because of this dual reliance, AIPTW achieves consistency for the average treatment effect (ATE) as long as at least one of the two models (the treatment mechanism or the outcome regression) is correctly specified. This property is the foundation of its double-robustness [@Robins1994; @Bang2005; @Kang2007].
 
 The IPTW estimator for the expected potential outcome under treatment level $a$, denoted $\mu_a$, is given by:
 $$
@@ -260,11 +260,11 @@ One important advantage of AIPTW is that it improves efficiency compared to IPTW
 
 ### Limitations and Forward Link to TMLE
 
-Despite its theoretical strengths, the AIPTW estimator has several limitations in practice. In finite samples, its performance can be unstable, particularly when there is limited overlap in the propensity score distributions between treated and control groups. Extreme values of the weights can lead to high variance or numerical instability. Additionally, if both the propensity score and outcome models are misspecified, the AIPTW estimator can perform worse than estimators that rely on a single model, a phenomenon known as bias amplification.
+Despite its theoretical strengths, the AIPTW estimator has several limitations in practice. In finite samples, its performance can be unstable, particularly when there is limited overlap in the propensity score distributions between treated and control groups. Extreme values of the weights can lead to high variance or numerical instability. If both the propensity score and outcome models are misspecified, the AIPTW estimator can perform worse than estimators that rely on a single model, a phenomenon known as bias amplification.
 
 Traditional implementations of AIPTW are based on plug-in estimates and do not directly optimize the estimator for a target causal parameter. This lack of targeting has motivated the development of newer doubly robust methods, such as Targeted Maximum Likelihood Estimation (TMLE). TMLE incorporates targeted updates to the outcome model and guarantees that the final estimator solves a specific estimating equation for the target parameter. It also retains the double robustness property while offering improved statistical properties such as asymptotic efficiency.
 
-TMLE, discussed in the following section, addresses these limitations through targeted updates to the outcome model, guaranteeing that the final estimator solves a specific estimating equation for the target parameter while retaining double robustness and offering improved statistical properties such as asymptotic efficiency.
+TMLE, the subject of the next section, builds on this idea through an explicit targeting step.
 
 ## Targeted Maximum Likelihood Estimation
 
@@ -272,22 +272,22 @@ The targeted learning framework provides a structured approach to estimate causa
 
 ### Motivation for targeted learning
 
-Traditional causal estimators, such as propensity score methods and inverse probability of treatment weighting, are often single-robust---they rely on the correct specification of either the treatment or outcome model to produce unbiased estimates. If that model is misspecified, the resulting estimates can be biased. These methods have limited protection against model misspecification, and their validity breaks down when both models are incorrect. Double-robust estimators improve upon this by remaining consistent if either the treatment or outcome model is correctly specified. Further gains in bias reduction and efficiency can be achieved by using flexible, data-adaptive machine learning methods that avoid strict parametric assumptions.
+Traditional causal estimators, such as propensity score methods and inverse probability of treatment weighting, are often single-robust: they rely on the correct specification of either the treatment or outcome model to produce unbiased estimates. If that model is misspecified, the resulting estimates can be biased. These methods have limited protection against model misspecification, and their validity breaks down when both models are incorrect. Double-robust estimators improve upon this by remaining consistent if either the treatment or outcome model is correctly specified. Further gains in bias reduction and efficiency can be achieved by using flexible, data-adaptive machine learning methods that avoid strict parametric assumptions.
 
 Targeted Maximum Likelihood Estimation (TMLE) is a plug-in, semi-parametric, double-robust estimator that incorporates machine learning to refine an initial estimate, targeting it toward the parameter of interest. TMLE has been widely described in both theoretical and practical tutorials.[@vanderLaan2011; @Gruber2009TargetedIntroduction; @Gruber2011; @Gruber2012Tmle:Estimation; @Schuler2017TargetedStudies; @Luque-Fernandez2018] In simulation and applied studies, TMLE has shown lower bias than other double-robust estimators such as IPTW-RA and AIPTW, especially in small samples.[@vanderLaan2011; @Luque-Fernandez2018Data-AdaptivePresentation] Although asymptotically equivalent to AIPTW, TMLE generally performs better in finite samples and is often used in combination with ensemble machine learning to further mitigate model specification issues.
 
 > **Tip:** ## The Substitution Property: Why "Plug-In" Matters
 >
-> TMLE is a **substitution** (or **plug-in**) estimator: it estimates the target parameter by plugging the updated outcome predictions into the same formula that defines the parameter. This means TMLE estimates *always stay within the bounds of the original outcome variable* — a risk difference cannot exceed $[-1, 1]$, and a predicted probability cannot fall outside $[0, 1]$.
+> TMLE is a **substitution** (or **plug-in**) estimator: it estimates the target parameter by plugging the updated outcome predictions into the same formula that defines the parameter. This means TMLE estimates *always stay within the bounds of the original outcome variable*---a risk difference cannot exceed $[-1, 1]$, and a predicted probability cannot fall outside $[0, 1]$.
 >
 > This property, which follows from TMLE being a plug-in estimator, contrasts with **one-step estimators** like AIPW, which add a correction term to an initial estimate and can sometimes yield final estimates outside the outcome scale (e.g., a risk difference of 1.3 or $-0.04$ for a binary outcome). The substitution property is particularly valuable for binary or bounded outcomes, where out-of-bounds estimates are scientifically meaningless. For a deeper discussion of why TMLE's construction guarantees this property, see @Luque-Fernandez2018Data-AdaptivePresentation and the companion tutorials referenced in the Further Reading section below.
 
 
-The targeted learning framework was designed to overcome limitations of traditional estimators. It ensures double robustness and facilitates the integration of machine learning to model complex, high-dimensional relationships. The central goal is to produce an accurate and efficient estimate of a causal parameter---such as the average treatment effect---by aligning the estimation process with that specific target. A key innovation is the targeting step, which updates the initial estimate using information from the treatment mechanism. This is guided by the efficient influence curve, ensuring that the final estimator is not only unbiased but also has minimal variance given the observed data.
+The targeted learning framework was designed to overcome limitations of traditional estimators. It ensures double robustness and facilitates the integration of machine learning to model complex, high-dimensional relationships. The central goal is to produce an accurate and efficient estimate of a causal parameter (such as the average treatment effect) by aligning the estimation process with that specific target. A key innovation is the targeting step, which updates the initial estimate using information from the treatment mechanism. This is guided by the efficient influence curve, ensuring that the final estimator is unbiased and has minimal variance given the observed data.
 
 #### Goal of targeted learning
 
-Targeted learning is focused on obtaining the most accurate estimate possible for a specific causal parameter by reducing bias and optimizing statistical efficiency. A central component of this approach is the targeting step, which adjusts initial estimates to correct for residual bias, thereby bringing the estimate closer to the true value of the target parameter. In addition, targeted learning leverages efficient influence curves to guide estimation in a way that minimizes variance, making the resulting estimators as close to statistically optimal as possible and enhancing the reliability and precision of the estimates.
+Targeted learning aims for the most accurate estimate of a specific causal parameter by reducing bias and optimizing statistical efficiency. The targeting step adjusts initial estimates to correct for residual bias, bringing the estimate closer to the true parameter value, while the efficient influence curve guides estimation toward minimal variance.
 
 ### TMLE step-by-step guide {#sec-TMLEsteps}
 
@@ -401,13 +401,13 @@ gen logQ0W = log(Q0W / (1 - Q0W))
 
 Notice that the potential outcome for $A=1$ will be equivalent to the observed outcome ($E(Y|A=1,\mathbf{W}$). This is part of the consistency assumption.
 
-If we were to take the difference between $\widehat{E}(Y|A=1,\mathbf{W})$ and $\widehat{E}(Y|A=0,\mathbf{W})$, then we would obtain an estimate of the average treatment effect (ATE). You may have noticed that this is the same as standardisation, g-formula estimation, or G-computation.
+If we were to take the difference between $\widehat{E}(Y|A=1,\mathbf{W})$ and $\widehat{E}(Y|A=0,\mathbf{W})$, then we would obtain an estimate of the average treatment effect (ATE). You may have noticed that this is the same as standardization, g-formula estimation, or G-computation.
 
 However, we can do better than this. TMLE includes a targeting step that adjusts the initial prediction of the outcome to align it with the estimand of interest (e.g., the ATE). The initial prediction of the outcome ($Q^{0}$) may be a good overall estimate but may not be tailored to the causal quantity. The targeting step refines this prediction to better capture the relevant features of the data for estimating the parameter of interest. The targeting step involves defining "clever covariates" (constructed using the propensity score) adjusting the initial prediction to correct for any bias in the estimation of the parameter of interest. This is especially important when the initial model is misspecified. Through the targeting step, TMLE achieves double robustness, meaning it produces consistent estimates if either the initial outcome model ($Q^{0}$) or the propensity score model is correctly specified. The targeting step ensures that the estimator uses both models effectively, leveraging their complementary strengths. The targeting step encompasses Steps 2, 3, and 4 of the six main steps. Together, these steps create a fluctuation parameter that is used to update the initial prediction of the outcome.
 
-An important note here is that even if we used machine learning algorithms to define the outcome model, we will still need the targeting step. This is because in Step 1 we are **predicting** potential outcomes, we are not yet **estimating** causal effects. The objective of machine learning (i.e., logistic regression in a simple case) is to minimise prediction error on the outcome variable, not to balance confounders or align with the causal estimand. Machine learning models predict the outcome conditional on covariates, but they do not naturally adjust for treatment assignment mechanisms or ensure consistency with the target parameter. The targeting step adjusts the outcome predictions to account for the propensity score and other aspects of the treatment mechanism, ensuring the final estimate is aligned with the causal parameter. The machine learning models may still leave residual confounding or fail to focus on the specific population and treatment comparisons relevant to the causal parameter.
+An important note here is that even if we used machine learning algorithms to define the outcome model, we will still need the targeting step. This is because in Step 1 we are **predicting** potential outcomes, we are not yet **estimating** causal effects. The objective of machine learning (i.e., logistic regression in a simple case) is to minimize prediction error on the outcome variable, not to balance confounders or align with the causal estimand. Machine learning models predict the outcome conditional on covariates, but they do not naturally adjust for treatment assignment mechanisms or ensure consistency with the target parameter. The targeting step adjusts the outcome predictions to account for the propensity score and other aspects of the treatment mechanism, ensuring the final estimate is aligned with the causal parameter. The machine learning models may still leave residual confounding or fail to focus on the specific population and treatment comparisons relevant to the causal parameter.
 
-The question is now "how do we refine our initial prediction of the outcome (and the estimate of the target parameter)"? In semiparametric estimation theory, there is a fundamental concept called the efficient influence curve (EIC). It represents the residual variation in the target parameter that remains after accounting for all available information in the model. The EIC is a function that characterises the amount of information a particular observation provides about the target parameter while accounting for the statistical model's constraints. The EIC is the "blueprint" for achieving efficient, unbiased estimation of a causal parameter. TMLE updates the initial outcome model so that the final estimate solves the EIC equation, ensuring the estimator is efficient and unbiased. The EIC is:
+The question is now "how do we refine our initial prediction of the outcome (and the estimate of the target parameter)"? In semiparametric estimation theory, there is a fundamental concept called the efficient influence curve (EIC). It represents the residual variation in the target parameter that remains after accounting for all available information in the model. The EIC is a function that characterizes the amount of information a particular observation provides about the target parameter while accounting for the statistical model's constraints. The EIC is the "blueprint" for achieving efficient, unbiased estimation of a causal parameter. TMLE updates the initial outcome model so that the final estimate solves the EIC equation, ensuring the estimator is efficient and unbiased. The EIC is:
 $$
 EIC = \left( \frac{A}{P(A=1 | \mathbf{W})} - \frac{1-A}{P(A=0 | \mathbf{W})} \right) [ Y - E(Y | A, \mathbf{W}) ] + E(Y | A=1, \mathbf{W}) + E(Y | A=0, \mathbf{W}) - \psi   $$
 where $\psi$ is our estimate of the ATE. The EIC can be evaluated from the observed data as
@@ -634,10 +634,9 @@ We obtain an estimate of 0.0837, corresponding to a risk difference of 8.37% (95
 
 > **Note:** ## How Much Does the Targeting Step Adjust the Estimate?
 >
-> To appreciate what the targeting step accomplishes, it is helpful to compare the TMLE estimate with the **untargeted G-computation estimate** obtained directly from Step 1 — that is, $\frac{1}{N} \sum (\widehat{Q}^0(1, W_i) - \widehat{Q}^0(0, W_i))$ using the initial outcome predictions without any fluctuation update.
+> To appreciate what the targeting step accomplishes, it is helpful to compare the TMLE estimate with the **untargeted G-computation estimate** obtained directly from Step 1, that is, $\frac{1}{N} \sum (\widehat{Q}^0(1, W_i) - \widehat{Q}^0(0, W_i))$ using the initial outcome predictions without any fluctuation update.
 >
-> In the RHC example, the untargeted G-computation estimate differs from the TMLE estimate, though the difference is modest because the treatment groups are relatively well-balanced on observed covariates. In datasets with stronger confounding or more complex outcome--treatment relationships, the gap between the untargeted and targeted estimates can be substantially larger. The targeting step is what ensures the final estimator solves the efficient influence curve equation — moving from a pure prediction task (Step 1) to valid causal estimation.
- {.callout-tip}
+> In the RHC example, the untargeted G-computation estimate differs from the TMLE estimate, though the difference is modest because the treatment groups are relatively well-balanced on observed covariates. In datasets with stronger confounding or more complex outcome-treatment relationships, the gap between the untargeted and targeted estimates can be substantially larger. The targeting step is what ensures the final estimator solves the efficient influence curve equation---moving from a pure prediction task (Step 1) to valid causal estimation.
 ## A Note on the Targeting Step
 
 The targeting step — fitting a logistic regression with `offset(qlogis(Q_A))` and the clever covariate `H_A` as the sole predictor — is **easy to code but difficult to understand** without a background in semiparametric theory. The logistic form has nothing to do with the outcome being binary; it happens to be the right functional form for solving the estimating equation derived from the efficient influence function. Readers encountering this step for the first time should not be discouraged if the rationale is not immediately clear — it typically takes several exposures to the material before the concepts begin to settle. The important practical takeaway is that this step adjusts the initial outcome predictions *just enough* to eliminate first-order bias for the target parameter, while preserving the flexibility of the initial machine learning fits.
@@ -732,7 +731,7 @@ $$
 \phi(Z) = Z - \mathbb{E}[Z]
 $$
 
-This is exactly the influence function of the sample mean — confirming that $\bar{Z}_n$ is a nonparametrically efficient estimator of $\mathbb{E}[Z]$. The intuition is clear: observations above the mean pull the estimate up ($\phi > 0$), observations below pull it down ($\phi < 0$).
+This is exactly the influence function of the sample mean, confirming that $\bar{Z}_n$ is a nonparametrically efficient estimator of $\mathbb{E}[Z]$. The intuition is clear: observations above the mean pull the estimate up ($\phi > 0$), observations below pull it down ($\phi < 0$).
 
 **Example 2: The conditional mean.** For $\Psi(P) = \mathbb{E}[Y \mid X = x]$, the influence function is:
 
@@ -742,7 +741,7 @@ $$
 
 This illustrates a recurring pattern in influence functions: an **IPW-style term** ($\mathbf{1}_x(X) / P(X=x)$) multiplied by a **residual** ($Y - \mathbb{E}[Y|X=x]$). Only observations with $X=x$ contribute, and they are weighted inversely to their probability of having $X=x$.
 
-**Example 3: The ATE.** Using **gradient algebra** — the linearity, product, and chain rules for influence functions — the EIF for the ATE can be built from the components above. The canonical gradient rules (see @kennedy2022semiparametric) allow us to combine influence functions for $\mathbb{E}[Y \mid A=1, W]$ and $\mathbb{E}[Y \mid A=0, W]$ to obtain, for treatment level $a \in \{0,1\}$:
+**Example 3: The ATE.** Using **gradient algebra** (the linearity, product, and chain rules for influence functions), the EIF for the ATE can be built from the components above. The canonical gradient rules (see @kennedy2022semiparametric) allow us to combine influence functions for $\mathbb{E}[Y \mid A=1, W]$ and $\mathbb{E}[Y \mid A=0, W]$ to obtain, for treatment level $a \in \{0,1\}$:
 
 $$
 \phi_a(O) = \frac{\mathbf{1}_a(A)}{\mathbb{P}(A = a \mid W)} (Y - \mathbb{E}[Y \mid A=a, W]) + \mathbb{E}[Y \mid A=a, W] - \Psi_a
@@ -762,13 +761,13 @@ where $g_0(a \mid W) = \mathbb{P}_0(A = a \mid W)$ is the true propensity score.
 >
 > The EIF for the ATE has a natural decomposition into three orthogonal components:
 >
-> 1. **The IPW residual term:** $\left( \frac{A}{g(1|W)} - \frac{1-A}{g(0|W)} \right) (Y - \bar{Q}(A, W))$ — this term lives in the tangent space $T_{Y|A,W}$ (functions of $Y$ given $A,W$ with conditional mean zero). It captures the information about the outcome that is not explained by the outcome regression.
+> 1. **The IPW residual term:** $\left( \frac{A}{g(1|W)} - \frac{1-A}{g(0|W)} \right) (Y - \bar{Q}(A, W))$: this term lives in the tangent space $T_{Y|A,W}$ (functions of $Y$ given $A,W$ with conditional mean zero). It captures the information about the outcome that is not explained by the outcome regression.
 >
-> 2. **The outcome regression term:** $\bar{Q}(1, W) - \bar{Q}(0, W)$ — this term lives in the tangent space $T_W$ (functions of $W$ only). It captures the covariate-specific treatment effect.
+> 2. **The outcome regression term:** $\bar{Q}(1, W) - \bar{Q}(0, W)$: this term lives in the tangent space $T_W$ (functions of $W$ only). It captures the covariate-specific treatment effect.
 >
-> 3. **The centering term:** $-\Psi(P_0)$ — ensures the EIF has mean zero.
+> 3. **The centering term:** $-\Psi(P_0)$: ensures the EIF has mean zero.
 >
-> This decomposition is not arbitrary; it follows from the **orthogonal factorization of the tangent space** in the nonparametric model: $L^0_2(P) = T_{Y|A,W} \oplus T_{A|W} \oplus T_W$, where each subspace contains scores (directions) that perturb a different component of the likelihood — the outcome conditional density, the treatment mechanism, and the covariate marginal distribution, respectively [@Bickel97semiparam; @Tsiatis2006; @kennedy2022semiparametric].
+> This decomposition is not arbitrary; it follows from the **orthogonal factorization of the tangent space** in the nonparametric model: $L^0_2(P) = T_{Y|A,W} \oplus T_{A|W} \oplus T_W$, where each subspace contains scores (directions) that perturb a different component of the likelihood: the outcome conditional density, the treatment mechanism, and the covariate marginal distribution, respectively [@Bickel97semiparam; @Tsiatis2006; @kennedy2022semiparametric].
 >
 > In the ATE parameter, the component in $T_{A|W}$ is zero because perturbing the treatment mechanism alone does not change the ATE (it only changes *how many* people get treated, not *what happens* when they do). This is why the treatment mechanism appears only as a weight in the EIF, not as a separate additive term.
 
@@ -788,7 +787,7 @@ where $R(\hat{P}, P_0)$ is a second-order remainder term. For the ATE, this rema
 $$
 R(\hat{P}, P_0) = \mathbb{E}_{0}\left[ \left( \frac{g_0(A \mid W) - \hat{g}(A \mid W)}{\hat{g}(A \mid W)} \right) \left( \bar{Q}_0(A, W) - \hat{\bar{Q}}(A, W) \right) \right]
 $$
-The key insight is that $R$ is a **product of differences** between the estimated and true nuisance functions. This means the bias vanishes if *either* $\hat{g} \approx g_0$ *or* $\hat{\bar{Q}} \approx \bar{Q}_0$ — this is the mathematical basis for **double robustness**. Moreover, if both nuisance functions are estimated at rate $n^{-1/4}$, the remainder is $o_P(n^{-1/2})$, meaning the estimator is efficient.
+The key insight is that $R$ is a **product of differences** between the estimated and true nuisance functions. This means the bias vanishes if *either* $\hat{g} \approx g_0$ *or* $\hat{\bar{Q}} \approx \bar{Q}_0$, the mathematical basis for **double robustness**. If both nuisance functions are estimated at rate $n^{-1/4}$, the remainder is $o_P(n^{-1/2})$, meaning the estimator is efficient.
 
 #### The Targeting Step
 
@@ -833,7 +832,7 @@ Wald-type 95% confidence intervals are constructed as $\hat{\Psi}_{\text{TMLE}} 
 > 2. Compute the derivative $\frac{d}{d\epsilon} \Psi(P_{\epsilon}) \big|_{\epsilon=0}$.
 > 3. Evaluate the resulting expression at $\tilde{z} = Z$ to obtain $\phi(Z)$.
 >
-> For a saturated model, there is **only one influence function, and it is automatically the efficient one**. This is why the ATE's EIF was derived above under the nonparametric model — in that setting, every valid RAL estimator shares the same influence function (up to asymptotic equivalence).
+> For a saturated model, there is **only one influence function, and it is automatically the efficient one**. This is why the ATE's EIF was derived above under the nonparametric model: in that setting, every valid RAL estimator shares the same influence function (up to asymptotic equivalence).
 >
 > For **semiparametric (non-saturated) models**, point mass contamination requires care: the contaminated path may immediately leave the model space. In such cases, one of the next two strategies is preferred.
 >
@@ -849,14 +848,13 @@ Wald-type 95% confidence intervals are constructed as $\hat{\Psi}_{\text{TMLE}} 
 >
 > ### Strategy 3: Projection Approach (for Restricted Models)
 >
-> When the model is **not saturated** — for example, in a randomized trial where the propensity score is known by design — there may be a whole space of valid influence functions, only one of which is efficient. The projection approach finds it:
+> When the model is **not saturated** (for example, in a randomized trial where the propensity score is known by design), there may be a whole space of valid influence functions, only one of which is efficient. The projection approach finds it:
 >
 > 1. Start with the influence function $\phi$ of **any** valid RAL estimator for $\Psi$ (e.g., the IPW estimator).
 > 2. Project $\phi$ onto the tangent space $\mathcal{T}$ of the model: $\phi^{\dagger} = \Pi(\phi \mid \mathcal{T})$.
 > 3. The projection is the EIF.
 >
-> For a randomized trial, the tangent space excludes scores that perturb the treatment mechanism (since $P(A|W)$ is known), so the projection step removes the component of the IPW influence function that lies in $T_{A|W}$ and adds back the efficient augmentation term $\bar{Q}(A,W)$. The result is identical to the observational-study EIF — an important fact: **the canonical gradient for the ATE is the same in observational studies and randomized trials under nonparametric assumptions about the outcome and covariate distributions**.
- {.callout-tip}
+> For a randomized trial, the tangent space excludes scores that perturb the treatment mechanism (since $P(A|W)$ is known), so the projection step removes the component of the IPW influence function that lies in $T_{A|W}$ and adds back the efficient augmentation term $\bar{Q}(A,W)$. The result is identical to the observational-study EIF, an important fact: **the canonical gradient for the ATE is the same in observational studies and randomized trials under nonparametric assumptions about the outcome and covariate distributions**.
 ## The Central Identity
 
 All three strategies rest on the same fundamental relationship, known as the **central identity**:
@@ -865,7 +863,7 @@ $$
 \nabla_h \Psi = \mathbb{E}_P[\phi \cdot h]
 $$
 
-where $\nabla_h \Psi$ is the pathwise derivative of $\Psi$ in direction $h$ (a score), and $\phi$ is the influence function. This identity states that the influence function is the **Riesz representer** of the derivative functional in the Hilbert space $L^0_2(P)$ of mean-zero, finite-variance functions. Once this identity is verified — by computing $\nabla_h \Psi$ from the left and checking it equals $\mathbb{E}[\phi \cdot h]$ for arbitrary $h$ — the candidate $\phi$ is confirmed as a valid influence function.
+where $\nabla_h \Psi$ is the pathwise derivative of $\Psi$ in direction $h$ (a score), and $\phi$ is the influence function. This identity states that the influence function is the **Riesz representer** of the derivative functional in the Hilbert space $L^0_2(P)$ of mean-zero, finite-variance functions. Once this identity is verified (by computing $\nabla_h \Psi$ from the left and checking it equals $\mathbb{E}[\phi \cdot h]$ for arbitrary $h$), the candidate $\phi$ is confirmed as a valid influence function.
 
 For the nonparametric model, the candidate is automatically the efficient one. For restricted models, one must additionally verify that $\phi$ lies in the (closed) tangent space.
 
@@ -873,23 +871,23 @@ For the nonparametric model, the candidate is automatically the efficient one. F
 >
 > TMLE sits at the intersection of causal inference, machine learning, and semiparametric efficiency theory. Readers who wish to deepen their understanding beyond this chapter may find the following resources helpful, ordered from most applied to most theoretical:
 >
-> 1. **Schuler & Rose (2016)** — "Targeted maximum likelihood estimation for causal inference in observational studies" (*American Journal of Epidemiology*). A step-by-step written explanation aimed at applied epidemiologists. An excellent starting point after this chapter.
+> 1. **Schuler & Rose (2016)**: "Targeted maximum likelihood estimation for causal inference in observational studies" (*American Journal of Epidemiology*). A step-by-step written explanation aimed at applied epidemiologists, and an excellent starting point after this chapter.
 >
-> 2. **Miguel Angel Luque-Fernandez's bookdown tutorial** — "Targeted Learning in R" — a hands-on, code-forward tutorial with reproducible examples in R, available at [https://github.com/migariane/TutorialComputationalCausalInferenceEstimators](https://github.com/migariane/TutorialComputationalCausalInferenceEstimators).
+> 2. **Miguel Angel Luque-Fernandez's bookdown tutorial**: "Targeted Learning in R," a hands-on, code-forward tutorial with reproducible examples in R, available at [https://github.com/migariane/TutorialComputationalCausalInferenceEstimators](https://github.com/migariane/TutorialComputationalCausalInferenceEstimators).
 >
-> 3. **The `tlverse` Handbook** — The targeted learning ecosystem in R (`tmle3`, `sl3`, `tlverse`), available at [https://tlverse.org/](https://tlverse.org/). Covers modern implementations of TMLE, CV-TMLE, and Super Learner with worked examples.
+> 3. **The `tlverse` Handbook**: the targeted learning ecosystem in R (`tmle3`, `sl3`, `tlverse`), available at [https://tlverse.org/](https://tlverse.org/). Covers modern implementations of TMLE, CV-TMLE, and Super Learner with worked examples.
 >
-> 4. **Kennedy (2023)** — "Semiparametric Theory" — a concise, accessible introduction to influence functions, efficiency bounds, and the theory behind TMLE (available at [arxiv.org/abs/1709.06418](https://arxiv.org/abs/1709.06418)). Kennedy's [slideshow tutorial](https://www.ehkennedy.com/uploads/5/8/4/5/58450265/tutorial.pdf) is a particularly gentle on-ramp to the semiparametric theory concepts.
+> 4. **Kennedy (2023)**: "Semiparametric Theory," a concise, accessible introduction to influence functions, efficiency bounds, and the theory behind TMLE (available at [arxiv.org/abs/1709.06418](https://arxiv.org/abs/1709.06418)). Kennedy's [slideshow tutorial](https://www.ehkennedy.com/uploads/5/8/4/5/58450265/tutorial.pdf) is a particularly gentle on-ramp to the semiparametric theory concepts.
 >
-> 5. **Fisher & Kennedy (2021)** — "Visually Communicating Influence Functions" — offers an intuitive, graphical understanding of influence functions. Best approached after working through Herb Susmann's [interactive Observable tutorial](https://observablehq.com/@herbps10/one-step-estimators-and-pathwise-derivatives) on one-step estimators and pathwise derivatives.
+> 5. **Fisher & Kennedy (2021)**: "Visually Communicating Influence Functions," offering an intuitive, graphical understanding of influence functions. Best approached after working through Herb Susmann's [interactive Observable tutorial](https://observablehq.com/@herbps10/one-step-estimators-and-pathwise-derivatives) on one-step estimators and pathwise derivatives.
 >
-> 6. **van der Laan & Rose (2011)** — *Targeted Learning: Causal Inference for Observational and Experimental Data* [@vanderLaan2011] — the foundational text. The prose is accessible, though the mathematics assumes graduate-level statistics.
+> 6. **van der Laan & Rose (2011)**: *Targeted Learning: Causal Inference for Observational and Experimental Data* [@vanderLaan2011], the foundational text. The prose is accessible, though the mathematics assumes graduate-level statistics.
 >
-> 7. **Schuler (2024)** — "Modern Causal Inference" — a comprehensive, freely available course covering the derivation of efficient influence functions for a range of causal parameters. The [EIF derivation chapter](https://alejandroschuler.github.io/mci/0cb2ffe5e5cc4cf59a5fe6d896d221d1.html) is particularly relevant: it walks through point mass contamination, gradient algebra, and projection approaches with worked examples from the population mean up to the ATE. The full course is available at [https://alejandroschuler.github.io/mci/](https://alejandroschuler.github.io/mci/).
+> 7. **Schuler (2024)**: "Modern Causal Inference," a comprehensive, freely available course covering the derivation of efficient influence functions for a range of causal parameters. The [EIF derivation chapter](https://alejandroschuler.github.io/mci/0cb2ffe5e5cc4cf59a5fe6d896d221d1.html) is particularly relevant: it walks through point mass contamination, gradient algebra, and projection approaches with worked examples from the population mean up to the ATE. The full course is available at [https://alejandroschuler.github.io/mci/](https://alejandroschuler.github.io/mci/).
 >
-> 8. **Hines, Diaz-Ordaz, Vansteelandt, & Jamthikar (2021–2022)** — "Demystifying Statistical Learning Based on Efficient Influence Functions" — a two-part tutorial that provides a clear, step-by-step exposition of influence function theory and its role in constructing efficient estimators (available at [arxiv.org/abs/2107.00681](https://arxiv.org/abs/2107.00681)).
+> 8. **Hines, Diaz-Ordaz, Vansteelandt, & Jamthikar (2021–2022)**: "Demystifying Statistical Learning Based on Efficient Influence Functions," a two-part tutorial that provides a clear, step-by-step exposition of influence function theory and its role in constructing efficient estimators (available at [arxiv.org/abs/2107.00681](https://arxiv.org/abs/2107.00681)).
 >
-> 9. **Kennedy (2022)** — "Semiparametric doubly robust targeted double machine learning: a review" [@kennedy2022semiparametric] — a review paper that covers the theoretical foundations behind the EIF derivation strategies discussed above, with a focus on the interplay between semiparametric theory and machine learning.
+> 9. **Kennedy (2022)**: "Semiparametric doubly robust targeted double machine learning: a review" [@kennedy2022semiparametric], a review paper that covers the theoretical foundations behind the EIF derivation strategies discussed above, with a focus on the interplay between semiparametric theory and machine learning.
 >
 > If you are new to semiparametric theory, expect to revisit these materials several times. The concepts build on each other, and it is normal for the targeting step and influence functions to feel opaque on first encounter. The important practical takeaway is that TMLE provides valid inference while allowing flexible machine learning — a combination that parametric alternatives do not offer.
 
@@ -901,12 +899,12 @@ In @sec-TMLEsteps, parametric logistic regression models were used to define the
 **Why is machine learning useful in TMLE?**
 Accurate estimation of nuisance parameters, such as the treatment mechanism and the outcome regression, is a critical component of TMLE. Misspecification of either model can undermine the robustness of the estimator. Machine learning algorithms mitigate this risk by providing flexible, data-adaptive models that do not rely on strict parametric assumptions. These methods can capture nonlinearities and interactions that are often missed by simpler models, thus reducing bias and improving efficiency.
 
-However, the role of machine learning in TMLE goes deeper than flexibility alone. TMLE's double-robustness property means that the estimator is consistent if *either* the outcome model or the propensity score model is correctly specified. Efficiency — achieving the smallest possible variance at $\sqrt{n}$ rate — requires *both* models to be consistent. The reason SuperLearner is used for estimating the outcome and treatment regressions is to give the best possible chance of having both models correctly specified and thereby obtaining an efficient estimate [@vanderLaan2011]. In other words, SuperLearner helps TMLE achieve not just consistency but full semiparametric efficiency.
+However, the role of machine learning in TMLE goes deeper than flexibility alone. TMLE's double-robustness property means that the estimator is consistent if *either* the outcome model or the propensity score model is correctly specified. Efficiency, achieving the smallest possible variance at $\sqrt{n}$ rate, requires *both* models to be consistent. The reason SuperLearner is used for estimating the outcome and treatment regressions is to give the best possible chance of having both models correctly specified and thereby obtaining an efficient estimate [@vanderLaan2011]. In other words, SuperLearner helps TMLE achieve both consistency and full semiparametric efficiency.
 
 Because selecting the best-performing algorithm in advance is difficult, TMLE incorporates ensemble methods that leverage the strengths of multiple learners. Among these, SuperLearner is a theoretically grounded approach that optimally combines multiple candidate algorithms to improve predictive performance.
 
 **What is SuperLearner?**
-SuperLearner is an ensemble machine learning method used in TMLE to combine predictions from multiple candidate models into a single, optimised estimator. This method is based on the principle that no single algorithm performs best across all data structures---a concept known as the "no free lunch" theorem in machine learning. Instead of relying on a single model, SuperLearner uses cross-validation to assess the performance of each algorithm and assigns weights to construct the best possible convex combination of models.
+SuperLearner is an ensemble machine learning method used in TMLE to combine predictions from multiple candidate models into a single, optimized estimator. This method is based on the principle that no single algorithm performs best across all data structures, a concept known as the "no free lunch" theorem in machine learning. Instead of relying on a single model, SuperLearner uses cross-validation to assess the performance of each algorithm and assigns weights to construct the best possible convex combination of models.
 
 This approach is supported by the Oracle Inequality, which guarantees that, asymptotically, SuperLearner performs at least as well as the best convex combination of models in the library. This makes it a robust and reliable choice for estimating nuisance parameters in high-dimensional or complex datasets, particularly in applications like biostatistics and epidemiology.
 
@@ -924,17 +922,17 @@ This process ensures that the ensemble prediction is tailored to the data and pe
 **Benefits of SuperLearner**
 SuperLearner offers a number of advantages over traditional parametric models when used in TMLE. It is highly flexible, adapting to the structure of the data without assuming a fixed functional form. This allows for more effective modeling of complex, nonlinear relationships. Model robustness is enhanced by combining multiple algorithms, reducing the risk that poor performance from any single model will degrade the overall estimator.
 
-By improving the accuracy of nuisance parameter estimation, SuperLearner contributes to more efficient TMLE estimates, yielding smaller standard errors and tighter confidence intervals. The method also offers theoretical guarantees: under regularity conditions, SuperLearner is asymptotically optimal, performing as well as or better than any individual algorithm or convex combination in the library. SuperLearner is also highly customisable. A diverse library of algorithms, combining both machine learning and parametric models, can be defined to reflect the specific needs and characteristics of the data.
+By improving the accuracy of nuisance parameter estimation, SuperLearner contributes to more efficient TMLE estimates, yielding smaller standard errors and tighter confidence intervals. The method also offers theoretical guarantees: under regularity conditions, SuperLearner is asymptotically optimal, performing as well as or better than any individual algorithm or convex combination in the library. SuperLearner is also highly customizable. A diverse library of algorithms, combining both machine learning and parametric models, can be defined to reflect the specific needs and characteristics of the data.
 
-Overall, the integration of SuperLearner within TMLE ensures that the procedure remains robust to model misspecification, data-adaptive, and efficient in finite samples.
+The integration of SuperLearner within TMLE keeps the procedure robust to model misspecification and efficient in finite samples.
 
 ### Comparison with other estimators
 
 To see the benefit of using TMLE over other methods, we can run a simulation and compare the results from each of the methods against a known true value for the ATE. We simulated data on 1000 observations, estimated the ATE and standard error, then repeated the study 1000 times. @fig-SimRes shows the results of the simple simulation study.
 
-You can see that the bias is smallest for TMLE and largest for the naive regression adjustment (RA) approach. TMLE benefits from not only using SuperLearner to define the exposure and outcome models but also from the targeting step. We could have used machine learning algorithms to define the exposure or outcome models for the other methods, such as AIPTW.
+You can see that the bias is smallest for TMLE and largest for the naive regression adjustment (RA) approach. TMLE benefits both from using SuperLearner to define the exposure and outcome models and from the targeting step. We could have used machine learning algorithms to define the exposure or outcome models for the other methods, such as AIPTW.
 
-The lower half of the graph shows the coverage rate. This is proportion of confidence intervals from each method that contain the true value of the ATE. If we are trying to estimate 95% confidence intervals, then we should expect that the method contains the true value of the ATE 95% of the time. TMLE gives a coverage of 95.1%, which is almost perfect. Other methods have a much lower coverage rate, which also shows the beneficial properties of TMLE.
+The lower half of the graph shows the coverage rate. This is the proportion of confidence intervals from each method that contain the true value of the ATE. If we are trying to estimate 95% confidence intervals, then we should expect that the method contains the true value of the ATE 95% of the time. TMLE gives a coverage of 95.1%, which is almost perfect. Other methods have a much lower coverage rate, which also shows the beneficial properties of TMLE.
 
 ![Bias and coverage rate of various causal estimators in a simple simulation study.](figures/SimRes.png){#fig-SimRes fig-align="center"}
 
@@ -946,14 +944,14 @@ Cross-Validated Targeted Maximum Likelihood Estimation (CV-TMLE) is an extension
 
 While standard TMLE already enjoys double robustness and asymptotic efficiency when both models are correctly specified, it may perform poorly in small samples if the machine learning estimators overfit the training data. Standard TMLE typically involves estimating the initial outcome regression and propensity score on the full dataset, which can lead to optimistic predictions and targeted updates that fail to generalize. CV-TMLE addresses this by ensuring that the data used to perform the targeting step is distinct from the data used to estimate the initial regressions.
 
-Beyond overfitting, standard TMLE has a more fundamental theoretical requirement: valid statistical inference depends on the nuisance function estimators belonging to a **Donsker class** — a class of functions whose empirical processes converge to a Gaussian limit at rate $n^{-1/2}$. When highly adaptive machine learning algorithms (e.g., random forests, gradient boosting, or neural networks) are used within the Super Learner library, the resulting estimators may not satisfy the Donsker class condition. This can inflate the bias of the targeted estimand and produce anti-conservative variance estimates, leading to poor confidence interval coverage [@Smith2025CVTMLE].
+Beyond overfitting, standard TMLE has a more fundamental theoretical requirement: valid statistical inference depends on the nuisance function estimators belonging to a **Donsker class**, a class of functions whose empirical processes converge to a Gaussian limit at rate $n^{-1/2}$. When highly adaptive machine learning algorithms (e.g., random forests, gradient boosting, or neural networks) are used within the Super Learner library, the resulting estimators may not satisfy the Donsker class condition. This can inflate the bias of the targeted estimand and produce anti-conservative variance estimates, leading to poor confidence interval coverage [@Smith2025CVTMLE].
 
 The Donsker class condition is particularly likely to be violated under:
 - **Near-positivity violations**, where estimated propensity scores are close to 0 or 1, causing the clever covariate $H(A,W)$ to take extreme values.
 - **Small sample sizes**, where the complexity of the machine learning algorithms exceeds what the data can support.
 - **Flexible Super Learner libraries**, where highly adaptive learners (e.g., regression trees, random forests) can overfit, increasing bias and reducing variance in ways that invalidate standard errors.
 
-CV-TMLE provides a straightforward remedy: by separating the estimation of nuisance functions (on training folds) from the targeting step (on validation folds), it ensures that the targeted update and inference are based on **out-of-sample predictions**. This breaks the dependence that causes the Donsker class violation, restoring valid inference even when highly flexible learners are used. As shown by @Smith2025CVTMLE, CV-TMLE vastly improves confidence interval coverage without adversely affecting bias, especially in settings with near-positivity violations or small samples. Importantly, CV-TMLE is also **much less sensitive to the choice of the Super Learner library** than standard TMLE — making it a safer default when the optimal set of learners is unknown in advance.
+CV-TMLE provides a straightforward remedy: by separating the estimation of nuisance functions (on training folds) from the targeting step (on validation folds), it ensures that the targeted update and inference are based on **out-of-sample predictions**. This breaks the dependence that causes the Donsker class violation, restoring valid inference even when highly flexible learners are used. As shown by @Smith2025CVTMLE, CV-TMLE vastly improves confidence interval coverage without adversely affecting bias, especially in settings with near-positivity violations or small samples. CV-TMLE is also **much less sensitive to the choice of the Super Learner library** than standard TMLE, making it a safer default when the optimal set of learners is unknown in advance.
 
 Key advantages of CV-TMLE include:
 
@@ -1052,11 +1050,11 @@ Double-robust estimators represent a major advance in causal inference methodolo
 
 AIPW achieves double robustness by combining a weighting term with an augmentation term derived from the outcome model. When either the propensity score model or the outcome model is correctly specified, AIPW is consistent. However, AIPW can be unstable with extreme weights and does not incorporate a targeting step that directly optimizes the estimator for the causal parameter of interest.
 
-TMLE addresses these limitations through its defining innovation: the targeting step. By updating the initial outcome predictions using a fluctuation model parameterized by a clever covariate — constructed from the inverse probability weights — TMLE ensures that the final estimator solves the efficient influence curve equation. This grants TMLE three essential properties: double robustness, semiparametric efficiency when both models are correct, and improved finite-sample performance compared to AIPW.
+TMLE addresses these limitations through its defining innovation: the targeting step. By updating the initial outcome predictions using a fluctuation model parameterized by a clever covariate (constructed from the inverse probability weights), TMLE ensures that the final estimator solves the efficient influence curve equation. This grants TMLE three essential properties: double robustness, semiparametric efficiency when both models are correct, and improved finite-sample performance compared to AIPW.
 
-The integration of Super Learner — a cross-validated ensemble of machine learning algorithms — allows TMLE to estimate nuisance parameters flexibly and adaptively. The Oracle inequality guarantees that Super Learner performs asymptotically at least as well as the best algorithm in the library, making TMLE with Super Learner the current gold standard for robust, data-adaptive causal effect estimation.
+The integration of Super Learner (a cross-validated ensemble of machine learning algorithms) allows TMLE to estimate nuisance parameters flexibly and adaptively. The Oracle inequality guarantees that Super Learner performs asymptotically at least as well as the best algorithm in the library, making TMLE with Super Learner a leading approach for robust, data-adaptive causal effect estimation.
 
-CV-TMLE further improves upon standard TMLE by embedding cross-validation into the targeting step itself, mitigating overfitting and improving inference in small samples. The mathematical foundations — the efficient influence curve, von Mises expansion, and second-order remainder — provide the theoretical guarantees that underpin these methods.
+CV-TMLE further improves upon standard TMLE by embedding cross-validation into the targeting step itself, mitigating overfitting and improving inference in small samples. The mathematical foundations---the efficient influence curve, von Mises expansion, and second-order remainder---provide the theoretical guarantees that underpin these methods.
 
 Key takeaways from this chapter:
 - Doubly-robust estimators are consistent if *either* the outcome model *or* the treatment model is correctly specified.
@@ -1066,12 +1064,12 @@ Key takeaways from this chapter:
 - CV-TMLE extends TMLE with cross-validation for improved small-sample performance and valid inference.
 - The EIC is the central mathematical object: it provides both the blueprint for estimation and the basis for inference.
 
-When both nuisance models can be estimated well — and particularly when using Super Learner — TMLE provides the most robust, efficient, and theoretically grounded framework currently available for estimating causal effects from observational data.
+When both nuisance models are estimated well, particularly using Super Learner, TMLE provides an efficient and theoretically grounded framework for estimating causal effects from observational data.
 
 ## Glossary
 
 **AIPW**
-:   Augmented Inverse Probability of Treatment Weighting — a doubly-robust estimator combining IPW with outcome regression augmentation.
+:   Augmented Inverse Probability of Treatment Weighting, a doubly-robust estimator combining IPW with outcome regression augmentation.
 
 **Clever covariate**
 :   A function of the propensity score, $H(A, W) = \frac{A}{g(1|W)} - \frac{1-A}{g(0|W)}$, used in the TMLE targeting step to update the initial outcome predictions.
@@ -1086,7 +1084,7 @@ When both nuisance models can be estimated well — and particularly when using 
 :   The coefficient $\epsilon$ in the TMLE targeting model, estimated by solving the score equation derived from the EIC.
 
 **IPTW**
-:   Inverse Probability of Treatment Weighting — reweights observations by the inverse of the propensity score to estimate marginal causal effects.
+:   Inverse Probability of Treatment Weighting, reweighting observations by the inverse of the propensity score to estimate marginal causal effects.
 
 **Super Learner**
 :   A cross-validated ensemble method that optimally combines multiple candidate algorithms to estimate nuisance functions in TMLE.
@@ -1095,7 +1093,7 @@ When both nuisance models can be estimated well — and particularly when using 
 :   The procedure in TMLE that updates initial outcome predictions using a fluctuation model to ensure the estimator solves the EIC equation.
 
 **TMLE**
-:   Targeted Maximum Likelihood Estimation — a doubly-robust, semiparametric efficient plug-in estimator that uses a targeting step to align estimation with the causal parameter of interest.
+:   Targeted Maximum Likelihood Estimation, a doubly-robust, semiparametric efficient plug-in estimator that uses a targeting step to align estimation with the causal parameter of interest.
 
 **von Mises expansion**
 :   A functional Taylor expansion used to decompose the estimation error into a first-order (influence function) term and a second-order remainder, providing the theoretical basis for double robustness.
