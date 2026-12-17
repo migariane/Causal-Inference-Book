@@ -142,9 +142,12 @@ format:
     linkcolor: blue
     citecolor: blue
     urlcolor: blue
+    include-in-header:
+      text: |
+        \usepackage{tikz}
 execute:
   warning: false
   message: false
   echo: true
   cache: false
-  eval: false
+  eval: true

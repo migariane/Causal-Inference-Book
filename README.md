@@ -4,7 +4,7 @@
 
 **Authors:** Miguel Angel Luque-Fernandez & Matthew J. Smith
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20677995.svg)](https://doi.org/10.5281/zenodo.20677995)
+[DOI: 10.5281/zenodo.20677995](https://doi.org/10.5281/zenodo.20677995)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 A Quarto book introducing causal inference from a beginner's perspective, leading to advanced computational methods using **R** and **Stata**. Available online at **[migariane.github.io/Causal-Inference-Book](https://migariane.github.io/Causal-Inference-Book/)**.
