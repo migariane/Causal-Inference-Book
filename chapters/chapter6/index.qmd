@@ -10,13 +10,13 @@ All the examples use simulated data, so the true value of each estimand is known
 
 ### Time-Varying Confounding and Its Challenges
 
-One of the most significant challenges in causal inference for longitudinal data is the presence of time-varying confounding. In a longitudinal setting, confounders are measured repeatedly over time and may both influence and be influenced by prior treatment. This feedback loop creates a fundamental difficulty for standard statistical methods.
+In longitudinal data, confounders are measured repeatedly, and they may both influence later treatment and be influenced by earlier treatment. Standard regression methods cannot deal with this feedback.
 
-To understand the problem, consider covariates $L_t$ that affect treatment decisions $A_t$ at each time $t$, but are themselves affected by earlier treatment $A_{t-1}$. In this case, $L_t$ serves as both a confounder (affecting later treatment and the outcome) and a mediator (affected by prior treatment). There is no satisfactory way to handle $L_t$ in a single regression model. If we leave it out, the effect of $A_t$ is confounded. If we adjust for it, we block the part of the effect of $A_{t-1}$ that operates through $L_t$, and we may also introduce collider bias when $L_t$ shares unmeasured causes with the outcome.
+Consider covariates $L_t$ that affect treatment decisions $A_t$ at each time $t$, but are themselves affected by earlier treatment $A_{t-1}$. Here $L_t$ is both a confounder (affecting later treatment and the outcome) and a mediator (affected by prior treatment). There is no satisfactory way to handle $L_t$ in a single regression model. If we leave it out, the effect of $A_t$ is confounded. If we adjust for it, we block the part of the effect of $A_{t-1}$ that operates through $L_t$, and we may also introduce collider bias when $L_t$ shares unmeasured causes with the outcome.
 
-For example, in the context of HIV treatment, CD4 count is a time-varying confounder: it predicts future treatment decisions (whether to initiate or modify antiretroviral therapy, ART) and also predicts the outcome (e.g., mortality). But CD4 count is also affected by prior ART exposure. If we adjust for CD4 count in a regression model, we remove the benefit of ART that is achieved by raising the CD4 count [@Hernan2000MarginalMen].
+The classic example is HIV treatment. A patient's CD4 count predicts whether antiretroviral therapy (ART) will be started or modified, and it also predicts mortality, but it is itself raised by earlier ART. If we adjust for CD4 count in a regression model, we remove the benefit of ART that is achieved by raising it [@Hernan2000MarginalMen].
 
-This motivates the use of methods specifically designed to handle time-varying confounding, such as:
+Three groups of methods were designed for this problem:
 
 - **Inverse Probability of Treatment Weighting (IPTW):** Reweights individuals to create a pseudo-population in which treatment at each time is independent of the measured time-varying confounders.
 - **G-computation:** Uses the g-formula to model the covariates and the outcome over time, and then predicts the outcome under a specific treatment regime.
@@ -24,15 +24,13 @@ This motivates the use of methods specifically designed to handle time-varying c
 
 ### Motivating Examples from Longitudinal Studies
 
-Longitudinal data arise frequently in medicine, public health, economics, and the social sciences, where individuals are followed over time and data are collected at multiple time points. The classic example is the one above: a study of the effect of ART on survival among HIV-positive individuals, in which treatment depends on evolving clinical indicators such as CD4 cell count and viral load, and those indicators respond to treatment.
+Longitudinal data are common in medicine, public health, economics, and the social sciences. In the HIV example, viral load behaves in the same way as CD4 count: it guides treatment and responds to it.
 
-Another example is the management of blood pressure over time. Patients with hypertension may begin or adjust medications based on current blood pressure readings, which in turn are influenced by prior treatment. Smoking cessation interventions, weight loss programs, and mental health treatments are further domains where longitudinal data play a central role.
+The management of blood pressure is similar. Patients with hypertension start or adjust their medication according to their current blood pressure, which depends on the treatment they have already received. Smoking cessation interventions, weight loss programs, and mental health treatments also produce data of this kind.
 
-These settings share common features: time-varying exposures, time-varying confounders, and outcomes measured after repeated decisions.
+All these settings have time-varying exposures, time-varying confounders, and outcomes measured after repeated decisions.
 
 ### Notation for Longitudinal Data
-
-To formalize the discussion of causal inference with longitudinal data, we introduce notation to represent the sequence of treatments, covariates, and outcomes over time.
 
 Let $t = 0, 1, \dots, T$ denote discrete time points. For an individual $i$, define:
 
@@ -89,7 +87,7 @@ generate Y = 0.7 * L1 + 1.2 * A1 + rnormal()
 list L0 A0 L1 A1 Y in 1/6
 ```
 
-A directed acyclic graph (DAG) helps illustrate the challenge of time-varying confounding (@fig-longitudinal-dag).
+The directed acyclic graph (DAG) in @fig-longitudinal-dag shows the structure of these data.
 
 ![Time-varying confounding DAG: $L_1$ is influenced by prior treatment $A_0$ and affects subsequent treatment $A_1$, creating treatment-confounder feedback.](figures/fig-longitudinal-dag.png){#fig-longitudinal-dag}
 
@@ -137,7 +135,7 @@ Under the assumptions above, the g-formula expresses the counterfactual mean as:
 $$
 E[Y^{\bar{a}}] = \int_{\bar{l}} E[Y \mid \bar{A}_T = \bar{a}, \bar{L}_T = \bar{l}] \prod_{t=0}^{T} f(l_t \mid \bar{A}_{t-1} = \bar{a}_{t-1}, \bar{L}_{t-1} = \bar{l}_{t-1}) \, d\bar{l}.
 $$
-The outcome regression conditions on $\bar{L}_T$, which controls confounding, and the product averages over the covariate values that *would have occurred under the regime* $\bar{a}$, which preserves the effect of treatment that operates through the covariates. This is what a single regression cannot do.
+The outcome regression conditions on $\bar{L}_T$, which controls confounding, and the product averages over the covariate values that would have occurred under the regime $\bar{a}$, which preserves the effect of treatment that operates through the covariates. This is what a single regression cannot do.
 
 #### Step-by-Step Estimation Procedure
 
@@ -149,7 +147,7 @@ The outcome regression conditions on $\bar{L}_T$, which controls confounding, an
 
 #### Illustrative Example
 
-We now provide a full example using simulated data with two time points and a binary outcome.
+The following example uses simulated data with two time points and a binary outcome.
 
 **Box 6.3:** Simulating data for the longitudinal g-computation example
 
@@ -417,7 +415,7 @@ The estimated effect of the first treatment is 1.87 (95% CI: 1.71 to 2.01) and t
 
 ### Double Robust Methods for Longitudinal Data
 
-The methods presented so far each rely on one set of models. IPTW requires correct treatment models; the g-formula requires correct outcome and covariate models. **Doubly robust (DR) estimators** combine both approaches, and remain consistent if *either* the outcome models *or* the treatment models are correctly specified, not necessarily both. When treatment and confounders are measured repeatedly there are more models to get wrong, so this protection is especially valuable.
+The methods presented so far each rely on one set of models. IPTW requires correct treatment models; the g-formula requires correct outcome and covariate models. **Doubly robust (DR) estimators** combine both approaches, and remain consistent if *either* the outcome models *or* the treatment models are correctly specified. With repeated measurements there are more models to get wrong, so this protection is more useful than with a single time point.
 
 Both estimators in this section rest on a second way of writing the g-formula, as a sequence of regressions known as *iterated conditional expectations* [@Bang2005]. With two time points:
 $$
@@ -668,13 +666,13 @@ AIPTW and LTMLE are asymptotically equivalent, and both are semiparametric effic
 
 ### Motivation and Examples from Survival Analysis
 
-Time-to-event outcomes are ubiquitous in medical and epidemiological research. In studies where the outcome is the time until death, disease recurrence, or hospital readmission, researchers are often interested in whether a treatment affects the risk of the event, in *when* that effect occurs, and in how it evolves over time.
+Many medical and epidemiological studies record the time until an event, such as death, disease recurrence, or hospital readmission. The questions are then whether a treatment affects the risk of the event, when it does so, and how the effect changes during follow-up.
 
-Consider a cohort of patients diagnosed with advanced cancer and followed over a five-year period. Treatment regimens may change in response to disease progression, adverse events, or biomarker levels, all of which are themselves influenced by prior treatment. In this setting, both the treatment and the confounding variables vary over time, and the outcome (time to death) is subject to right censoring because some patients are alive at the end of follow-up or are lost to follow-up.
+Consider a cohort of patients diagnosed with advanced cancer and followed over a five-year period. Treatment may be changed because of disease progression, adverse events, or biomarker levels, and all of these depend on earlier treatment. Treatment and confounders therefore vary over time, and the time to death is right censored because some patients are alive at the end of follow-up or are lost to follow-up.
 
-Other motivating examples include:
+Other examples are:
 
-- **Antiretroviral therapy (ART) in HIV-positive individuals:** CD4 count and viral load predict both the decision to initiate or modify ART and the risk of AIDS-related mortality, and are themselves affected by prior ART exposure, creating the treatment-confounder feedback loop described in Part I.
+- **Antiretroviral therapy (ART) in HIV-positive individuals:** The feedback described in Part I also applies when the outcome is the time to an AIDS-related death.
 - **Blood pressure management in hypertensive patients:** Antihypertensive medications are titrated based on current blood pressure readings, which are influenced by prior treatment. Non-cardiovascular death is a competing event for the time to a cardiovascular event.
 - **Smoking cessation and cancer recurrence:** Smoking status changes over time and may be influenced by psychosocial support interventions. The time to cancer recurrence is subject to competing risks (e.g., death from other causes).
 - **Long-term oxygen therapy in COPD patients:** Oxygen therapy decisions depend on current oxygen saturation levels, which decline over time and are affected by treatment adherence.
@@ -683,15 +681,15 @@ Other motivating examples include:
 
 The usual analysis of such data is a Cox model, and the usual result is a hazard ratio. Even with perfect adjustment for confounding, the hazard ratio is difficult to interpret causally, for two reasons.
 
-**Built-in selection.** The hazard at time $t$ is the event rate among those who have *survived* to $t$. If treatment prevents deaths, the frailest patients survive longer in the treated group than in the untreated group, so the two groups of survivors are no longer comparable, even in a randomized trial. The hazard ratio at each time compares groups that treatment itself has selected, and the single hazard ratio reported by a Cox model averages these comparisons over follow-up [@hernan2010hazards].
+**Built-in selection.** The hazard at time $t$ is the event rate among those who have survived to $t$. If treatment prevents deaths, the frailest patients survive longer in the treated group than in the untreated group, so the two groups of survivors are no longer comparable, even in a randomized trial. The hazard ratio at each time compares groups that treatment itself has selected, and the single hazard ratio reported by a Cox model averages these comparisons over follow-up [@hernan2010hazards].
 
-**Non-collapsibility.** The hazard ratio adjusted for a strong predictor of the outcome differs from the unadjusted one even when there is no confounding (@sec-g-formula discusses the same property for the odds ratio). Hazard ratios from models with different adjustment sets are therefore not comparable, and a change after adjustment is not evidence of confounding [@greenland1999; @martinussen2013]. Differences in survival probability and in restricted mean survival time are collapsible and do not have this problem.
+**Non-collapsibility.** The hazard ratio adjusted for a strong predictor of the outcome differs from the unadjusted one even when there is no confounding (@sec-g-formula discusses the same property for the odds ratio). Two hazard ratios adjusted for different variables are therefore not comparable, and a change after adjustment is not evidence of confounding [@greenland1999; @martinussen2013]. Differences in survival probability and in restricted mean survival time are collapsible and do not have this problem.
 
 A third problem concerns the design rather than the model. **Immortal time bias** arises when treatment groups are defined with information from after the start of follow-up. Suppose that "treated" patients are those who began chemotherapy within six months of diagnosis, while follow-up starts at diagnosis for everyone. A patient must survive long enough to start chemotherapy in order to be classified as treated, so the time between diagnosis and treatment is guaranteed to be event-free, and it is credited to the treatment. Even an ineffective treatment will then look beneficial [@suissa2008immortal].
 
 ### Causal Estimands for Survival Outcomes
 
-Let $T^a$ be the time to the event that would be observed under treatment strategy $a$. The basic quantity is the counterfactual survival function $S_a(t) = P(T^a > t)$, that is, the survival curve we would observe if everyone followed strategy $a$. The most useful estimands are summaries of it:
+Let $T^a$ be the time to the event if treatment strategy $a$ were followed. The basic quantity is the counterfactual survival function $S_a(t) = P(T^a > t)$, that is, the survival curve we would observe if everyone followed strategy $a$. The most useful estimands are summaries of it:
 
 - **Survival (or risk) difference at a fixed time**, $S_1(t^*) - S_0(t^*)$. The time $t^*$ must be chosen in advance.
 - **Difference in restricted mean survival time (RMST)** up to a horizon $\tau$,
@@ -705,14 +703,14 @@ As in the causal roadmap of @sec-intro, the estimand and its time horizon should
 
 ### Design First: Emulating a Target Trial
 
-A practical way to avoid immortal time and vague estimands is to describe the randomized trial that would answer the question, and then to emulate each of its components with the observational data [@hernan2016bigdata; @hernan2016]. @tbl-target-trial does this for the example used in the following sections, a simulated registry of 2,000 patients with colorectal cancer.
+A practical way to avoid immortal time and vague estimands is to start from the randomized trial that we would like to run. We write down its protocol, and then reproduce each component as closely as the observational data allow [@hernan2016bigdata; @hernan2016]. @tbl-target-trial does this for the example used in the following sections, a simulated registry of 2,000 patients with colorectal cancer.
 
 | Component | Question to answer | Emulation in the example |
 |---|---|---|
 | Eligibility criteria | Who would be enrolled? | Patients with a new diagnosis of colorectal cancer |
-| Treatment strategies | Which strategies are compared, including stopping and switching rules? | Guideline-concordant treatment (resection plus adjuvant chemotherapy) versus not |
+| Treatment strategies | Which strategies are compared, including stopping and switching rules? | Resection plus adjuvant chemotherapy, as recommended in guidelines, versus any other management |
 | Assignment | How is treatment assigned? | Not randomized; assumed random within levels of the baseline covariates |
-| Time zero | When do eligibility, assignment, and follow-up start? | Date of diagnosis for all three |
+| Time zero | When is each patient eligible, assigned, and first followed? | All three on the date of diagnosis |
 | Follow-up | When does follow-up end? | Death, loss to follow-up, or 5 years |
 | Outcome | Which event? | Death from any cause |
 | Causal contrast | Which estimand, at which time? | $S_1(3) - S_0(3)$ and $\text{RMST}_1(5) - \text{RMST}_0(5)$ |
@@ -720,7 +718,7 @@ A practical way to avoid immortal time and vague estimands is to describe the ra
 
 : Target trial and its emulation in the colorectal cancer example. {#tbl-target-trial}
 
-Two rules matter most. First, eligibility, treatment assignment, and the start of follow-up must coincide. Second, the strategies must say what happens after initiation. "Treated versus untreated" is not a strategy when patients start and stop treatment at different times; "start at time zero and continue until toxicity" is. In real registry data treatment starts after diagnosis, so classifying patients by the treatment they *eventually* received would break the first rule. The section on sustained strategies below describes the solution.
+Two rules matter most. First, eligibility, treatment assignment, and the start of follow-up must coincide. Second, the strategies must say what happens after initiation. "Treated versus untreated" is not a strategy when patients start and stop treatment at different times; "start at time zero and continue until toxicity" is. In real registry data treatment starts after diagnosis, so classifying patients by the treatment they eventually received would break the first rule. The section on sustained strategies below describes the solution.
 
 ### Notation and Assumptions for Survival Data
 
@@ -751,7 +749,7 @@ Survival is obtained by multiplying the probabilities of not having the event in
 
 ### Censoring and Inverse Probability of Censoring Weights (IPCW)
 
-In longitudinal studies complete follow-up for all individuals is rarely achieved. When an individual's follow-up ends before the outcome is observed, the data are said to be *censored*. Censoring can arise from loss to follow-up, study dropout, or administrative end of study.
+Few longitudinal studies follow every individual to the end. An observation is *censored* when follow-up stops before the outcome is observed, because of loss to follow-up, dropout, or the administrative end of the study.
 
 The Kaplan-Meier estimator assumes that, within each group, censored individuals have the same prognosis as those who remain. This fails when sicker or more deprived patients are more likely to be lost. The weaker assumption of @tbl-surv-assumptions is that this holds *given the measured history*. Under it, *inverse probability of censoring weighting* (IPCW) recovers the survival curve that would have been observed without loss to follow-up, by weighting each individual still under observation at time $t$ by
 $$
@@ -761,7 +759,7 @@ Individuals who remain in the study thus also represent similar individuals who 
 
 ### Worked Example: a Cancer Registry Cohort
 
-The simulated cohort reproduces the structure of socioeconomic inequalities in cancer survival. Seven characteristics are recorded at diagnosis: age, sex, deprivation quintile, stage, comorbidity, emergency presentation, and detection by screening. Older, sicker, and more deprived patients are less likely to receive guideline-concordant treatment ($A = 1$), more likely to die, and more likely to be lost to follow-up. The true effect of age is curved, a feature that an analyst would not know.
+The simulated cohort reproduces the structure of socioeconomic inequalities in cancer survival. Seven characteristics are recorded at diagnosis: age, sex, stage, comorbidity, deprivation quintile, detection by screening, and emergency presentation. Older, sicker, and more deprived patients are less likely to receive guideline-concordant treatment ($A = 1$), more likely to die, and more likely to be lost to follow-up. The true effect of age is curved, a feature that an analyst would not know.
 
 **Box 6.10:** Simulating the cancer registry cohort and the naive Kaplan-Meier comparison
 
@@ -979,7 +977,7 @@ forvalues a = 0/1 {
 }
 ```
 
-Weighting reduces the survival difference from 0.413 to 0.185 and the RMST difference from 1.71 to 0.78 years. Six of the seven covariates are well balanced after weighting, with standardized mean differences below 0.1 in absolute value. Age is not: its difference falls from 0.69 to 0.21, a sign that the treatment model, which is linear in age, is not adequate. The effective sample size is 979 of 1,214 treated patients and only 336 of 786 untreated patients, because a few patients who were very likely to be treated, but were not, receive large weights. Confidence intervals can be obtained by bootstrapping *patients*, not rows, and repeating the whole procedure, including the estimation of the weights.
+Weighting reduces the survival difference from 0.413 to 0.185 and the RMST difference from 1.71 to 0.78 years. Six of the seven covariates are well balanced after weighting, with standardized mean differences below 0.1 in absolute value. Age is not: its difference falls from 0.69 to 0.21, a sign that the treatment model, which is linear in age, is not adequate. The effective sample size is 979 of 1,214 treated patients and only 336 of 786 untreated patients, because a few patients who were very likely to be treated, but were not, receive large weights. Confidence intervals can be obtained by bootstrapping patients, not rows, and repeating the whole procedure, including the estimation of the weights.
 
 ### The Parametric G-formula for Survival
 
@@ -1162,7 +1160,7 @@ TMLE estimates a three-year survival of 0.596 under treatment and 0.390 without 
 
 #### Data-adaptive estimation with Super Learner
 
-TMLE is not closer to the truth than the g-formula in this sample. Both use main terms only, although the effect of age is curved in all the processes. Double robustness protects against *one* set of models being wrong; it does not help when all of them are wrong in the same way. The remedy is to estimate them flexibly with Super Learner (@sec-SuperLearner). Only the initial predictions change; the targeting step is the same.
+TMLE is not closer to the truth than the g-formula in this sample. Both use main terms only, although the effect of age is curved in all the processes. Double robustness protects against one set of models being wrong; it does not help when all of them are wrong in the same way. The remedy is to estimate them flexibly with Super Learner (@sec-SuperLearner). Only the initial predictions change; the targeting step is the same.
 
 **Box 6.15:** TMLE for survival with Super Learner
 
@@ -1225,9 +1223,11 @@ Super Learner should be used with some care. The standard error from the influen
 | TMLE (main terms) | 0.596 | 0.390 | 0.206 | 0.848 |
 | TMLE (Super Learner) | 0.587 | 0.407 | 0.180 | 0.774 |
 
-: Three-year survival and difference in restricted mean survival time over five years, by method, in the simulated cohort of 2,000 patients. {#tbl-surv-results}
+: Three-year survival, and difference in five-year restricted mean survival time, according to each method in the simulated cohort of 2,000 patients. {#tbl-surv-results}
 
-@tbl-surv-results shows that adjustment matters far more than the choice of estimator: every causal method removes most of the bias of the naive comparison. The differences among them are small relative to the standard error of about 0.1 years for the RMST, so a single dataset cannot tell us which one is best. A replication study with 200 simulated cohorts from the same data-generating process, using ten intervals instead of twenty for the discrete-time estimators, showed the smallest bias in the RMST difference for TMLE with Super Learner (0.05 years), followed by the g-formula (0.06 to 0.07 years), and the largest for weighting and for TMLE with main-terms models (0.13 years); its code is available at [github.com/migariane/causal-inference-survival-tutorial-code](https://github.com/migariane/causal-inference-survival-tutorial-code).
+@tbl-surv-results shows that adjustment matters far more than the choice of estimator: every causal method removes most of the bias of the naive comparison. The differences among them are small relative to the standard error of about 0.1 years for the RMST, so a single dataset cannot tell us which one is best.
+
+A replication study used 200 simulated cohorts from the same data-generating process, with ten intervals instead of twenty for the discrete-time estimators. The bias in the RMST difference was smallest for TMLE with Super Learner (0.05 years), followed by the g-formula (0.06 to 0.07 years). It was largest for weighting and for TMLE with main-terms models (0.13 years). The code is available at [github.com/migariane/causal-inference-survival-tutorial-code](https://github.com/migariane/causal-inference-survival-tutorial-code).
 
 @tbl-estimators summarizes what each family of estimators requires.
 
@@ -1322,7 +1322,7 @@ bysort A (t): generate double CIF2 = sum(h2 * S_prev)
 list A CIF1 CIF2 S if t == 12
 ```
 
-After weighting, the three-year risk of cancer death is 0.354 under treatment and 0.531 without it, a difference of $-0.177$, whereas the crude difference is $-0.377$. The true difference is $-0.157$ (0.376 versus 0.533). The weighted risk of death from other causes is *higher* under treatment (0.118 versus 0.071), although in the simulation treatment has no effect on those deaths: patients whose cancer death is prevented live long enough to die of something else. This is why all the competing events should be reported together.
+After weighting, the three-year risk of cancer death is 0.354 under treatment and 0.531 without it, a difference of $-0.177$, whereas the crude difference is $-0.377$. The true difference is $-0.157$ (0.376 versus 0.533). The weighted risk of death from other causes is higher under treatment (0.118 versus 0.071), although in the simulation treatment has no effect on those deaths: patients whose cancer death is prevented live long enough to die of something else. This is why all the competing events should be reported together.
 
 ### Sustained Treatment Strategies and Time-Varying Confounding
 
@@ -1523,7 +1523,7 @@ forvalues a = 0/1 {
 
 The weighted estimate is 0.773 under "always treat" and 0.638 under "never treat", a difference of 0.135. Without the weights the difference is only 0.087. Weighting is less precise than the g-formula here, because only 189 patients had been treated in every interval and were still at risk in the last one. In a bootstrap of patients with 200 samples, the 95% CI was 0.064 to 0.204 for weighting and 0.151 to 0.200 for the g-formula. Both contain the true value. The g-formula obtains its precision from its models, and is only as reliable as they are.
 
-This is the simplest case of **clone-censor-weight** [@Hernan2020]. When the strategies cannot be told apart at time zero, as in "start chemotherapy within six months of diagnosis" versus "do not start it within six months", every patient is copied (*cloned*) and assigned to both strategies, each clone is censored when it deviates from its strategy, and the weights correct for this artificial censoring. No patient is classified by using future information, so there is no immortal time bias. Because each patient appears more than once, confidence intervals should come from a bootstrap of patients. A related approach is to emulate a sequence of trials, one starting at each time point; @keogh2023 compare it with MSMs.
+This is the simplest case of **clone-censor-weight** [@Hernan2020]. When the strategies cannot be told apart at time zero, as in "start chemotherapy within six months of diagnosis" versus "do not start it within six months", every patient is copied (*cloned*) and assigned to both strategies. Each clone is censored when it deviates from its strategy, and the weights correct for this artificial censoring. No patient is classified by using future information, so there is no immortal time bias. Because each patient appears more than once, confidence intervals should come from a bootstrap of patients. A related approach is to emulate a sequence of trials, one starting at each time point; @keogh2023 compare it with MSMs.
 
 If there is loss to follow-up as well, the censoring weights of the previous sections multiply the treatment weights. The doubly robust analysis of sustained strategies is available in the `ltmle` package, which applies the backward recursion of Box 6.8 to survival data.
 
@@ -1565,7 +1565,7 @@ The risks are 0.217 and 0.362, which correspond to a survival of 0.783 under "al
 
 ### Reporting a Causal Survival Analysis
 
-The following items allow a reader to judge a causal claim about a time-to-event outcome:
+A report of a causal survival analysis should include the following items:
 
 - **Estimand and target trial:** the strategies, time zero, the time horizon, and the contrast, on an absolute scale (survival, risk, or RMST differences) and not only as a ratio.
 - **Identification:** the confounders, the reasons why they are considered sufficient, and how competing events are handled.
@@ -1576,9 +1576,7 @@ The following items allow a reader to judge a causal claim about a time-to-event
 
 ## Conclusion
 
-Causal inference with longitudinal data presents unique challenges: time-varying confounders affected by prior treatment cannot be handled by standard regression methods without introducing bias, and incomplete follow-up adds a second source of selection. This chapter has introduced three complementary approaches, and has applied them to outcomes measured at the end of follow-up and to survival times.
-
-The g-formula models the outcome and the covariates, and simulates what would happen under each treatment strategy. Weighting models the treatment and censoring processes, and creates a pseudo-population in which neither depends on the measured confounders; MSMs summarize the resulting effects. Doubly robust methods, including LTMLE, combine both and remain consistent if one of the two sets of models is correct.
+Longitudinal data raise two problems that a single regression model does not solve: confounders that are affected by earlier treatment, and follow-up that is incomplete. This chapter has applied three approaches to outcomes measured at the end of follow-up and to survival times. The g-formula models the outcome and the covariates, and simulates what would happen under each treatment strategy. Weighting models the treatment and censoring processes, and creates a pseudo-population in which neither depends on the measured confounders; MSMs summarize the resulting effects. Doubly robust methods, including LTMLE, combine both and remain consistent if one of the two sets of models is correct.
 
 Key takeaways from this chapter:
 
@@ -1590,7 +1588,7 @@ Key takeaways from this chapter:
 - Defining the target trial first, with eligibility, assignment, and follow-up starting together, prevents immortal time bias.
 - Censoring weights (IPCW) are needed when loss to follow-up depends on measured prognostic factors, and competing events should not be treated as ordinary censoring.
 
-All these methods require positivity and no unmeasured confounding. When applied rigorously, and accompanied by the sensitivity analyses of @sec-sensitivity, they enable credible causal conclusions from complex longitudinal observational data.
+All these methods require positivity and no unmeasured confounding. Since the data cannot confirm the second condition, the results should be accompanied by the sensitivity analyses of @sec-sensitivity.
 
 ## Glossary
 
