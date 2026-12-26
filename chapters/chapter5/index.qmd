@@ -276,7 +276,7 @@ Traditional causal estimators, such as propensity score methods and inverse prob
 
 Targeted Maximum Likelihood Estimation (TMLE) is a plug-in, semi-parametric, double-robust estimator that incorporates machine learning to refine an initial estimate, targeting it toward the parameter of interest. TMLE has been widely described in both theoretical and practical tutorials.[@vanderLaan2011; @Gruber2009TargetedIntroduction; @Gruber2011; @Gruber2012Tmle:Estimation; @Schuler2017TargetedStudies; @Luque-Fernandez2018] In simulation and applied studies, TMLE has shown lower bias than other double-robust estimators such as IPTW-RA and AIPTW, especially in small samples.[@vanderLaan2011; @Luque-Fernandez2018Data-AdaptivePresentation] Although asymptotically equivalent to AIPTW, TMLE generally performs better in finite samples and is often used in combination with ensemble machine learning to further mitigate model specification issues.
 
-> **Tip:** ## The Substitution Property: Why "Plug-In" Matters
+> **Tip: The Substitution Property: Why "Plug-In" Matters**
 >
 > TMLE is a **substitution** (or **plug-in**) estimator: it estimates the target parameter by plugging the updated outcome predictions into the same formula that defines the parameter. This means TMLE estimates *always stay within the bounds of the original outcome variable*---a risk difference cannot exceed $[-1, 1]$, and a predicted probability cannot fall outside $[0, 1]$.
 >
@@ -632,11 +632,12 @@ display "ATE:" %05.4f $ATE _col(15) "95%CI: " %05.4f $LCI "," %05.4f $UCI
 
 We obtain an estimate of 0.0837, corresponding to a risk difference of 8.37% (95% CI: 5.85 - 10.90). This is interpreted as "the risk of death at 30 days is 8.37% higher if everyone was treated with RHC compared to if no one was treated with RHC". Note that our interpretation is a comparison of two hypothetical worlds.
 
-> **Note:** ## How Much Does the Targeting Step Adjust the Estimate?
+> **Note: How Much Does the Targeting Step Adjust the Estimate?**
 >
 > To appreciate what the targeting step accomplishes, it is helpful to compare the TMLE estimate with the **untargeted G-computation estimate** obtained directly from Step 1, that is, $\frac{1}{N} \sum (\widehat{Q}^0(1, W_i) - \widehat{Q}^0(0, W_i))$ using the initial outcome predictions without any fluctuation update.
 >
 > In the RHC example, the untargeted G-computation estimate differs from the TMLE estimate, though the difference is modest because the treatment groups are relatively well-balanced on observed covariates. In datasets with stronger confounding or more complex outcome-treatment relationships, the gap between the untargeted and targeted estimates can be substantially larger. The targeting step is what ensures the final estimator solves the efficient influence curve equation---moving from a pure prediction task (Step 1) to valid causal estimation.
+
 ## A Note on the Targeting Step
 
 The targeting step — fitting a logistic regression with `offset(qlogis(Q_A))` and the clever covariate `H_A` as the sole predictor — is **easy to code but difficult to understand** without a background in semiparametric theory. The logistic form has nothing to do with the outcome being binary; it happens to be the right functional form for solving the estimating equation derived from the efficient influence function. Readers encountering this step for the first time should not be discouraged if the rationale is not immediately clear — it typically takes several exposures to the material before the concepts begin to settle. The important practical takeaway is that this step adjusts the initial outcome predictions *just enough* to eliminate first-order bias for the target parameter, while preserving the flexibility of the initial machine learning fits.
@@ -757,7 +758,7 @@ D^{*}(P_0)(O) = \left( \frac{A}{g_0(1 \mid W)} - \frac{1-A}{g_0(0 \mid W)} \righ
 $$
 where $g_0(a \mid W) = \mathbb{P}_0(A = a \mid W)$ is the true propensity score.
 
-> **Note:** ## Anatomy of the ATE Influence Function
+> **Note: Anatomy of the ATE Influence Function**
 >
 > The EIF for the ATE has a natural decomposition into three orthogonal components:
 >
@@ -815,12 +816,12 @@ $$
 $$
 Wald-type 95% confidence intervals are constructed as $\hat{\Psi}_{\text{TMLE}} \pm 1.96 \cdot \hat{\sigma} / \sqrt{n}$.
 
-> **Tip:** ## Key Insight
+> **Tip: Key Insight**
 >
 > The EIC is both a **blueprint for estimation** (it tells us how to construct the clever covariate and targeting step) and a **tool for inference** (its variance gives the standard error). This dual role makes it the central object in semiparametric efficient estimation.
 
 
-> **Note:** ## How to Derive an Efficient Influence Function: Three Strategies
+> **Note: How to Derive an Efficient Influence Function: Three Strategies**
 >
 > When the parameter of interest is not the ATE but something else (e.g., a conditional odds ratio, a quantile treatment effect, or a longitudinal parameter), one needs to derive the EIF from first principles. The following three strategies, summarized from @kennedy2022semiparametric and the foundational texts @Tsiatis2006 and @Bickel97semiparam, cover most practical situations.
 >
@@ -855,6 +856,7 @@ Wald-type 95% confidence intervals are constructed as $\hat{\Psi}_{\text{TMLE}} 
 > 3. The projection is the EIF.
 >
 > For a randomized trial, the tangent space excludes scores that perturb the treatment mechanism (since $P(A|W)$ is known), so the projection step removes the component of the IPW influence function that lies in $T_{A|W}$ and adds back the efficient augmentation term $\bar{Q}(A,W)$. The result is identical to the observational-study EIF, an important fact: **the canonical gradient for the ATE is the same in observational studies and randomized trials under nonparametric assumptions about the outcome and covariate distributions**.
+
 ## The Central Identity
 
 All three strategies rest on the same fundamental relationship, known as the **central identity**:
@@ -867,7 +869,7 @@ where $\nabla_h \Psi$ is the pathwise derivative of $\Psi$ in direction $h$ (a s
 
 For the nonparametric model, the candidate is automatically the efficient one. For restricted models, one must additionally verify that $\phi$ lies in the (closed) tangent space.
 
-> **Tip:** ## Further Reading on TMLE and Semiparametric Theory
+> **Tip: Further Reading on TMLE and Semiparametric Theory**
 >
 > TMLE sits at the intersection of causal inference, machine learning, and semiparametric efficiency theory. Readers who wish to deepen their understanding beyond this chapter may find the following resources helpful, ordered from most applied to most theoretical:
 >
@@ -1020,7 +1022,7 @@ In small to moderate samples, the benefits of CV-TMLE become especially clear. T
 
 Empirical studies have shown that CV-TMLE achieves better coverage of confidence intervals and lower mean squared error in small samples, particularly when the complexity of the outcome or treatment models is high [@Smith2025CVTMLE]. The Donsker class condition discussed above provides the theoretical explanation: cross-validating the targeting step ensures the empirical process of the nuisance estimators remains well-behaved, even when the individual learners themselves fall outside the Donsker class. As such, CV-TMLE is now regarded as a default strategy in many machine-learning-integrated causal inference pipelines, especially when flexible Super Learner libraries or near-positivity problems are anticipated.
 
-> **Note:** ## Two Layers of Cross-Validation in CV-TMLE
+> **Note: Two Layers of Cross-Validation in CV-TMLE**
 >
 > **1. Cross-validation in the Super Learner:**
 > Used to optimize *prediction* of nuisance parameters:

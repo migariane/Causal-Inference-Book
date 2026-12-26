@@ -8,6 +8,10 @@ In this book, we show the computational implementation of different causal infer
 
 The code can be accessed at [github.com/migariane/TutorialCausalInferenceEstimators](https://github.com/migariane/TutorialCausalInferenceEstimators).
 
+## A book under continuous update {.unnumbered}
+
+This book is under continuous update: we correct, revise, and extend the chapters regularly. It is also open to comments and suggestions. If you find an error, or would like to propose an improvement, please [open an issue on GitHub](https://github.com/migariane/Causal-Inference-Book/issues).
+
 ## How to cite this book {.unnumbered}
 
 If you use this book in your research or teaching, please cite it using the following reference:

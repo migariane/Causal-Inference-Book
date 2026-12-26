@@ -873,5 +873,3 @@ Key takeaways from this chapter:
 
 **TMLE**
 :   Targeted Maximum Likelihood Estimation: a doubly robust, semiparametric efficient estimator introduced in Chapter 5.
-```
-

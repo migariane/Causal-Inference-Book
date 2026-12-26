@@ -628,6 +628,7 @@ As before, the potential outcomes are predicted under both treatment levels and 
 $$
 \widehat{E}[Y^a] = \frac{1}{n} \sum_{i=1}^n \hat{E}[Y_i \mid A = a, W_i], \quad \widehat{ATE} = \widehat{E}[Y^1] - \widehat{E}[Y^0].
 $$
+
 #### R Implementation (Multiple Confounders)
 
 

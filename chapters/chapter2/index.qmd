@@ -327,7 +327,7 @@ graph combine fit1_stata fit2_stata fit3_stata, rows(1) name(combined, replace) 
     title("Linear regression: Sodium and SBP")
 ```
 
-To further investigate the association between sodium intake and hypertension, defined as a binary outcome (systolic blood pressure $\geq$140 mmHg = 1,$<$ 140 mmHg = 0), we employed three logistic regression models. The first model served as a baseline, excluding any adjustments. The second model incorporated age as a potential confounder, while the third additionally adjusted for proteinuria, identified as a collider variable due to its potential influence on both sodium intake and hypertension. These models mirrored the specifications previously described, with the exception of the binary outcome variable (hypertension). Box 2.5 demonstrates the R code for fitting and visualizing these models as a forest plot.
+To further investigate the association between sodium intake and hypertension, defined as a binary outcome (systolic blood pressure $\geq 140$ mmHg = 1, $< 140$ mmHg = 0), we employed three logistic regression models. The first model served as a baseline, excluding any adjustments. The second model incorporated age as a potential confounder, while the third additionally adjusted for proteinuria, identified as a collider variable due to its potential influence on both sodium intake and hypertension. These models mirrored the specifications previously described, with the exception of the binary outcome variable (hypertension). Box 2.5 demonstrates the R code for fitting and visualizing these models as a forest plot.
 **Box 2.5 (R):** Logistic regression models for hypertension outcome
 
 ```r
