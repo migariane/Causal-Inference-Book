@@ -660,6 +660,8 @@ summary(result)
 
 Passing two regimes to `abar` makes `summary()` report the mean under each regime, their difference, and, for a binary outcome, the risk ratio and odds ratio, with confidence intervals based on the efficient influence curve.
 
+The risks are 0.527 under "always treat" and 0.306 under "never treat", a difference of 0.221 (95% CI: 0.104 to 0.338), almost identical to the manual implementation of Box 6.8.
+
 AIPTW and LTMLE are asymptotically equivalent, and both are semiparametric efficient when all the models are correct. LTMLE respects the bounds of the outcome, which makes it more stable when the weights are large. Neither can repair a lack of positivity or an unmeasured confounder.
 
 ## Part II: Time-to-event outcome
@@ -1558,6 +1560,8 @@ summary(fit)
 ```
 
 With `survivalOutcome = TRUE`, the estimates refer to the *risk* of the event by the end of follow-up, so survival is one minus the reported value.
+
+The risks are 0.217 and 0.362, which correspond to a survival of 0.783 under "always treat" and 0.638 under "never treat". The difference is 0.145 (95% CI: 0.088 to 0.202), and the interval contains the true value of 0.168. The function also warns about a "rank-deficient fit". The warning is harmless here: among the patients still at risk, all the earlier event indicators equal 0, so R drops them from the regressions.
 
 ### Reporting a Causal Survival Analysis
 
