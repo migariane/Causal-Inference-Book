@@ -1,8 +1,10 @@
 # Causal Inference for Longitudinal Data {#sec-longitudinal}
 
-The previous chapters have described methods that are used when the intervention occurs at only one time point. Often, there are settings where the intervention occurs at multiple time points. Such settings could be a chemotherapy given to patients with cancer at regular intervals, a series of public health policies designed to reduce environmental impact on the population's health over time, or how health outcomes change over time within certain geographical clusters.
+The previous chapters have described methods that are used when the intervention occurs at only one time point. Often, there are settings where the intervention occurs at multiple time points. Such settings could be a chemotherapy given to patients with cancer at regular intervals, a series of public health policies designed to reduce environmental impact on the population's health over time, or a drug whose dose is revised at each clinic visit. In other settings the intervention occurs only once, but the outcome is the time until an event, and follow-up is incomplete.
 
-This chapter is split into two parts. Part I explores methods for multiple time-point interventions, including inverse probability weighting for longitudinal treatments (IPTW), marginal structural models (MSMs), double robust methods (AIPTW and LTMLE), and longitudinal TMLE [@Lendle2017Ltmle:Data]. Part II explores methods for time-to-event outcomes, including the parametric g-formula for survival and TMLE for survival data.
+This chapter is split into two parts. Part I explores methods for multiple time-point interventions: the longitudinal g-formula, marginal structural models (MSMs) fitted by inverse probability of treatment weighting (IPTW), and double robust methods, namely augmented IPTW (AIPTW) and longitudinal targeted maximum likelihood estimation (LTMLE) [@Lendle2017Ltmle:Data]. Part II explores methods for time-to-event outcomes. It explains why the hazard ratio is a poor causal estimand, sets out the design and the identification assumptions, and then estimates counterfactual survival curves by weighting, by the g-formula, and by TMLE, first for a baseline treatment and then for a sustained treatment strategy.
+
+All the examples use simulated data, so the true value of each estimand is known and every estimate can be judged against it. The results quoted in the text come from the R code. Stata uses a different random number generator, so its estimates differ slightly from those of R even when the seed is the same.
 
 ## Part I: Multiple Time-Point Interventions
 
@@ -10,52 +12,45 @@ This chapter is split into two parts. Part I explores methods for multiple time-
 
 One of the most significant challenges in causal inference for longitudinal data is the presence of time-varying confounding. In a longitudinal setting, confounders are measured repeatedly over time and may both influence and be influenced by prior treatment. This feedback loop creates a fundamental difficulty for standard statistical methods.
 
-To understand the problem, consider covariates $L_t$ that affect treatment decisions $A_t$ at each time $t$, but are themselves affected by earlier treatment $A_{t-1}$. In this case, $L_t$ serves as both a confounder (affecting treatment and outcome) and a mediator (affected by prior treatment). Adjusting for $L_t$ using standard regression methods may induce bias by conditioning on a variable on the causal pathway or introducing collider bias.
+To understand the problem, consider covariates $L_t$ that affect treatment decisions $A_t$ at each time $t$, but are themselves affected by earlier treatment $A_{t-1}$. In this case, $L_t$ serves as both a confounder (affecting later treatment and the outcome) and a mediator (affected by prior treatment). There is no satisfactory way to handle $L_t$ in a single regression model. If we leave it out, the effect of $A_t$ is confounded. If we adjust for it, we block the part of the effect of $A_{t-1}$ that operates through $L_t$, and we may also introduce collider bias when $L_t$ shares unmeasured causes with the outcome.
 
-This situation violates one of the key assumptions required for unbiased estimation in standard regression: that adjustment covariates are not affected by the exposure. In longitudinal settings, naive adjustment for time-varying confounders using outcome regression can therefore produce biased effect estimates.
-
-For example, in the context of HIV treatment, CD4 count is a time-varying confounder: it predicts future treatment decisions (whether to initiate or modify ART) and also predicts the outcome (e.g., mortality). But CD4 count is also affected by prior ART exposure. If we adjust for CD4 count in a regression model, we may block part of the effect of ART or introduce bias through conditioning on a collider.
+For example, in the context of HIV treatment, CD4 count is a time-varying confounder: it predicts future treatment decisions (whether to initiate or modify antiretroviral therapy, ART) and also predicts the outcome (e.g., mortality). But CD4 count is also affected by prior ART exposure. If we adjust for CD4 count in a regression model, we remove the benefit of ART that is achieved by raising the CD4 count [@Hernan2000MarginalMen].
 
 This motivates the use of methods specifically designed to handle time-varying confounding, such as:
-- **Inverse Probability of Treatment Weighting (IPTW):** Reweights individuals to create a pseudo-population in which treatment is independent of time-varying confounders.
-- **G-computation:** Uses the g-formula to model the joint distribution of covariates and outcomes under a specific treatment regime.
-- **Doubly Robust Estimators:** Combine outcome modeling and treatment modeling to protect against misspecification of either.
 
-These methods rely on sequential models that reflect the time-varying structure of the data and appropriately account for dynamic confounding.
+- **Inverse Probability of Treatment Weighting (IPTW):** Reweights individuals to create a pseudo-population in which treatment at each time is independent of the measured time-varying confounders.
+- **G-computation:** Uses the g-formula to model the covariates and the outcome over time, and then predicts the outcome under a specific treatment regime.
+- **Doubly Robust Estimators:** Combine outcome modeling and treatment modeling to protect against misspecification of either.
 
 ### Motivating Examples from Longitudinal Studies
 
-Longitudinal data arise frequently in medicine, public health, economics, and the social sciences, where individuals are followed over time and data are collected at multiple time points. These repeated measurements offer rich opportunities to understand how treatments, exposures, or policies influence outcomes over time. However, the time-varying nature of treatments and confounders introduces methodological challenges for causal inference.
-
-A classic motivating example comes from the HIV treatment literature. Consider a study evaluating the effect of initiating antiretroviral therapy (ART) on survival among HIV-positive individuals. Treatment initiation may depend on evolving clinical indicators such as CD4 cell count or viral load. These indicators also influence prognosis and are themselves affected by earlier treatment decisions. Thus, CD4 count acts as a time-varying confounder that is affected by prior treatment. Standard regression methods that adjust for CD4 count at each time point may introduce bias by blocking part of the treatment effect or conditioning on a collider.
+Longitudinal data arise frequently in medicine, public health, economics, and the social sciences, where individuals are followed over time and data are collected at multiple time points. The classic example is the one above: a study of the effect of ART on survival among HIV-positive individuals, in which treatment depends on evolving clinical indicators such as CD4 cell count and viral load, and those indicators respond to treatment.
 
 Another example is the management of blood pressure over time. Patients with hypertension may begin or adjust medications based on current blood pressure readings, which in turn are influenced by prior treatment. Smoking cessation interventions, weight loss programs, and mental health treatments are further domains where longitudinal data play a central role.
 
-These settings share common features: time-varying exposures, time-varying confounders, and outcomes measured after repeated decisions. In such contexts, specialized methods are required to estimate causal effects, including marginal structural models, the g-formula, and doubly robust estimators.
+These settings share common features: time-varying exposures, time-varying confounders, and outcomes measured after repeated decisions.
 
 ### Notation for Longitudinal Data
 
 To formalize the discussion of causal inference with longitudinal data, we introduce notation to represent the sequence of treatments, covariates, and outcomes over time.
 
 Let $t = 0, 1, \dots, T$ denote discrete time points. For an individual $i$, define:
+
 - $A_t$: treatment or exposure at time $t$
-- $L_t$: time-varying covariates measured at time $t$
+- $L_t$: time-varying covariates measured at time $t$, before $A_t$ is decided
 - $\bar{A}_t = (A_0, A_1, \dots, A_t)$: treatment history up to and including time $t$
 - $\bar{L}_t = (L_0, L_1, \dots, L_t)$: covariate history up to and including time $t$
-- $Y$: outcome of interest, measured at time $T+1$ or at the end of follow-up
-- $C_t$: indicator of censoring at time $t$, where $C_t = 1$ if censored at time $t$
+- $Y$: outcome of interest, measured at the end of follow-up, after $A_T$
 
-We use capital letters to denote random variables and lowercase letters for their realizations. For example, $a_t$ is a specific value of $A_t$. The notation $Y^{\bar{a}}$ refers to the potential outcome that would be observed under the treatment regime $\bar{a} = (a_0, a_1, \dots, a_T)$.
-
-In addition, we define the data structure for each individual as:
+We use capital letters to denote random variables and lowercase letters for their realizations. For example, $a_t$ is a specific value of $A_t$. The data structure for each individual is
 $$
 O = (L_0, A_0, L_1, A_1, \dots, L_T, A_T, Y).
 $$
-This longitudinal data structure allows for dynamic treatment strategies that may assign treatment at time $t$ based on past covariate and treatment history. The goal of causal inference in this setting is to estimate the average causal effect of a treatment regime $\bar{a}$ on the outcome $Y$, denoted:
+The notation $Y^{\bar{a}}$ refers to the potential outcome that would be observed under the treatment regime $\bar{a} = (a_0, a_1, \dots, a_T)$, and the quantity of interest is its mean, $E[Y^{\bar{a}}]$. A causal effect is a contrast between two regimes, such as "always treat" versus "never treat":
 $$
-E[Y^{\bar{a}}].
+E[Y^{\bar{1}}] - E[Y^{\bar{0}}].
 $$
-This framework forms the foundation for the causal models and estimators introduced in subsequent sections.
+A regime is *static* when it fixes the treatment values in advance, as here, and *dynamic* when the treatment at time $t$ depends on the covariate history, as in "treat when the CD4 count falls below 350 cells/mm³".
 
 **Box 6.1:** Simulating longitudinal data with time-varying treatment and confounders
 
@@ -94,12 +89,11 @@ generate Y = 0.7 * L1 + 1.2 * A1 + rnormal()
 list L0 A0 L1 A1 Y in 1/6
 ```
 
-A DAG helps illustrate the challenge of time-varying confounding. Consider the following structure over two time points:
+A directed acyclic graph (DAG) helps illustrate the challenge of time-varying confounding (@fig-longitudinal-dag).
 
 ![Time-varying confounding DAG: $L_1$ is influenced by prior treatment $A_0$ and affects subsequent treatment $A_1$, creating treatment-confounder feedback.](figures/fig-longitudinal-dag.png){#fig-longitudinal-dag}
 
-
-In this DAG, $L_1$ is influenced by $A_0$, and $A_1$ is influenced by $L_1$, which in turn affects the outcome $Y$. Adjusting for $L_1$ blocks part of the effect of $A_0$, resulting in bias.
+In this DAG, $A_0$ influences $L_1$, and $L_1$ influences both $A_1$ and the outcome $Y$. In the simulation, the whole effect of $A_0$ on $Y$ (holding $A_1$ fixed) passes through $L_1$ and equals $0.8 \times 0.7 = 0.56$.
 
 **Box 6.2:** Bias from naive regression adjustment for a time-varying confounder
 
@@ -107,50 +101,55 @@ In this DAG, $L_1$ is influenced by $A_0$, and $A_1$ is influenced by $L_1$, whi
 ```r
 # Using the data generated in Box 6.1
 # Standard regression adjusting for L1
-model_naive <- lm(Y ~ A0 + A1 + L1, data = data)
-summary(model_naive)
+model_naive <- lm(Y ~ A0 + A1 + L0 + L1, data = data)
+round(coef(model_naive), 3)
 ```
 
 ### Stata
 ```stata
 * Using the data generated in Box 6.1
 * Standard regression adjusting for L1
-regress Y A0 A1 L1
+regress Y A0 A1 L0 L1
 ```
 
-This regression model adjusts for $L_1$, which is affected by $A_0$, leading to biased estimates for the effect of $A_0$. Methods such as IPTW avoid this bias by reweighting rather than conditioning.
+The coefficient of $A_0$ is $-0.05$, close to zero, although the true effect is 0.56: adjusting for $L_1$ has removed it. The coefficient of $A_1$ (1.19, true value 1.2) is not affected, because $L_1$ is a confounder, and not a mediator, for the second treatment. Leaving $L_1$ out would reverse the problem. The methods below avoid it by standardizing or reweighting over $L_1$ rather than conditioning on it.
 
-Understanding time-varying confounding is critical for correctly estimating causal effects in longitudinal studies. The remainder of this chapter will focus on formalizing these ideas and presenting estimators that properly handle this complexity.
+### Identification Assumptions
+
+The three methods of Part I rely on the same assumptions, which extend those of @sec-identifiabilityassumptions to several time points:
+
+- **Consistency:** The observed outcome equals the counterfactual outcome under the treatment history actually received.
+- **Sequential exchangeability (no unmeasured confounding):** At each time, treatment is independent of the counterfactual outcome given the observed past,
+  $$
+  Y^{\bar{a}} \amalg A_t \mid \bar{A}_{t-1} = \bar{a}_{t-1}, \bar{L}_t \quad \text{for all } t.
+  $$
+- **Positivity:** Among individuals who have followed the regime so far, there is a positive probability of continuing to follow it at each time, whatever their covariate history.
+
+Sequential exchangeability is more demanding than its single time-point version, because it must hold at every decision, and measuring baseline covariates alone will not satisfy it when time-varying factors drive treatment. Positivity is also harder to satisfy: the probability of following a regime is a product over time, so it can become very small when there are many time points.
 
 ### G-computation and the G-formula for Longitudinal Data
 
-The g-formula, introduced by Robins [@Robins1986; @Robins2000], provides a way to estimate causal effects from longitudinal data in the presence of time-varying confounding. In longitudinal studies, standard regression methods often fail to provide valid causal estimates when time-varying confounders are also affected by prior treatment. This situation arises commonly in practice, especially in observational studies where treatment decisions are made based on intermediate health status, which itself may be influenced by earlier treatments. The g-formula resolves this problem by using a model-based standardization approach to compute counterfactual outcomes under hypothetical treatment interventions.
-
-#### Motivating Setting
-
-Suppose data are collected over $K$ time points. At each time $t$ $(t = 0, \dots, K)$, we observe time-varying covariates $L_t$, treatment variables $A_t$, and eventually an outcome $Y$. The goal is to estimate the causal effect of a treatment strategy $\bar{a} = (a_0, a_1, \ldots, a_K)$ on the outcome $Y$.
-
-Let $\bar{A}_t = (A_0, A_1, \dots, A_t)$ and $\bar{L}_t = (L_0, L_1, \dots, L_t)$ denote the treatment and covariate history, respectively. The counterfactual outcome under a specific treatment strategy $\bar{a}$ is denoted $Y^{\bar{a}}$. We aim to estimate $E[Y^{\bar{a}}]$, the expected outcome if all individuals had received treatment strategy $\bar{a}$.
+The g-formula, introduced by Robins [@Robins1986], generalizes standardization (@sec-g-formula) to treatments and confounders that vary over time. It uses models for the covariates and the outcome to compute the mean outcome under a hypothetical treatment regime.
 
 #### The Longitudinal G-formula
 
-The g-formula expresses this quantity as:
+Under the assumptions above, the g-formula expresses the counterfactual mean as:
 $$
-E[Y^{\bar{a}}] = \int_{\bar{l}} E[Y \mid \bar{A}_K = \bar{a}, \bar{L}_K = \bar{l}] \prod_{t=0}^{K} f(L_t \mid \bar{L}_{t-1} = \bar{l}_{t-1}, \bar{A}_t = \bar{a}_t) d\bar{l}
+E[Y^{\bar{a}}] = \int_{\bar{l}} E[Y \mid \bar{A}_T = \bar{a}, \bar{L}_T = \bar{l}] \prod_{t=0}^{T} f(l_t \mid \bar{A}_{t-1} = \bar{a}_{t-1}, \bar{L}_{t-1} = \bar{l}_{t-1}) \, d\bar{l}.
 $$
-In practice, this formula is approximated using parametric regression models and Monte Carlo simulation. It decomposes the joint distribution of the data into a sequence of conditional models. Each covariate and the outcome are modeled conditionally on the observed treatment and covariate history.
+The outcome regression conditions on $\bar{L}_T$, which controls confounding, and the product averages over the covariate values that *would have occurred under the regime* $\bar{a}$, which preserves the effect of treatment that operates through the covariates. This is what a single regression cannot do.
 
 #### Step-by-Step Estimation Procedure
 
-1. **Model the data-generating process.** Specify models for each time-varying covariate $L_t$ and the final outcome $Y$, conditioning on previous covariates and treatments.
+1. **Model the data-generating process.** Specify models for each time-varying covariate $L_t$ and the final outcome $Y$, conditioning on previous covariates and treatments. The baseline covariates $L_0$ need no model, because their observed distribution is used.
 
-2. **Simulate counterfactuals.** For each individual, simulate covariates and outcomes under a specific intervention strategy $\bar{a}$. This requires sequentially predicting covariates $L_t$ using the fitted models, and using these to predict the outcome $Y$.
+2. **Simulate counterfactuals.** For each individual, set treatment to the values given by the regime $\bar{a}$ and *draw* the covariates $L_t$ sequentially from the fitted models. Then predict the outcome $Y$ from the simulated history.
 
-3. **Average the counterfactual outcomes.** Estimate $E[Y^{\bar{a}}]$ by averaging the predicted counterfactual outcomes across the simulated pseudo-population.
+3. **Average the counterfactual outcomes.** Estimate $E[Y^{\bar{a}}]$ by averaging the predicted outcomes across the simulated population.
 
 #### Illustrative Example
 
-We now provide a full example using simulated data with two time points.
+We now provide a full example using simulated data with two time points and a binary outcome.
 
 **Box 6.3:** Simulating data for the longitudinal g-computation example
 
@@ -163,7 +162,7 @@ L0 <- rnorm(n)
 A0 <- rbinom(n, 1, plogis(0.3 * L0))
 L1 <- rnorm(n, mean = 0.5 * A0 + 0.6 * L0)
 A1 <- rbinom(n, 1, plogis(0.4 * A0 + 0.7 * L1))
-Y <- rbinom(n, 1, plogis(-1 + 0.8 * A1 + 0.6 * L1 + 0.3 * A0))
+Y  <- rbinom(n, 1, plogis(-1 + 0.8 * A1 + 0.6 * L1 + 0.3 * A0))
 
 long_data <- data.frame(L0, A0, L1, A1, Y)
 ```
@@ -179,162 +178,122 @@ generate L0 = rnormal()
 generate A0 = rbinomial(1, invlogit(0.3 * L0))
 generate L1 = rnormal(0.5 * A0 + 0.6 * L0, 1)
 generate A1 = rbinomial(1, invlogit(0.4 * A0 + 0.7 * L1))
-generate Y = rbinomial(1, invlogit(-1 + 0.8 * A1 + 0.6 * L1 + 0.3 * A0))
+generate Y  = rbinomial(1, invlogit(-1 + 0.8 * A1 + 0.6 * L1 + 0.3 * A0))
 ```
 
-We now implement parametric g-computation to estimate the outcome under the intervention $A_0 = 1, A_1 = 1$.
+We now implement parametric g-computation to compare the regimes "always treat" ($A_0 = A_1 = 1$) and "never treat" ($A_0 = A_1 = 0$). Each individual is copied 20 times to reduce the Monte Carlo error of the simulation step.
 
 **Box 6.4:** Manual parametric g-computation for a binary outcome
 
 ### R
 ```r
-# Step 1: Fit models for L1 and Y
-model_L1 <- lm(L1 ~ A0 + L0, data = long_data)
-model_Y  <- glm(Y ~ A0 + A1 + L1, data = long_data, family = binomial())
+gcomp <- function(data, a0, a1, M = 20) {
+  # Step 1: Fit models for L1 and Y
+  model_L1 <- lm(L1 ~ A0 + L0, data = data)
+  model_Y  <- glm(Y ~ A0 + A1 + L0 + L1, data = data, family = binomial())
 
-# Step 2: Simulate under intervention A0 = A1 = 1
-new_data <- long_data
-new_data$A0 <- 1
-new_data$A1 <- 1
-new_data$L1 <- predict(model_L1, newdata = new_data)
-new_data$Y_hat <- predict(model_Y, newdata = new_data, type = "response")
+  # Step 2: Simulate L1 under the intervention (M copies per individual)
+  sim <- data[rep(seq_len(nrow(data)), M), ]
+  sim$A0 <- a0
+  sim$A1 <- a1
+  sim$L1 <- rnorm(nrow(sim), mean = predict(model_L1, newdata = sim),
+                  sd = sigma(model_L1))
 
-# Step 3: Estimate E[Y^{a}]
-g_formula_estimate <- mean(new_data$Y_hat)
-print(g_formula_estimate)
+  # Step 3: Average the predicted outcomes
+  mean(predict(model_Y, newdata = sim, type = "response"))
+}
+
+set.seed(42)
+psi1 <- gcomp(long_data, 1, 1)
+psi0 <- gcomp(long_data, 0, 0)
+round(c(always = psi1, never = psi0, difference = psi1 - psi0), 3)
 
 # Bootstrap for 95% CI
 boot_est <- replicate(500, {
-  idx <- sample(nrow(long_data), replace = TRUE)
-  boot_data <- long_data[idx, ]
-  m_L1 <- lm(L1 ~ A0 + L0, data = boot_data)
-  m_Y  <- glm(Y ~ A0 + A1 + L1, data = boot_data, family = binomial())
-  nd <- boot_data
-  nd$A0 <- 1; nd$A1 <- 1
-  nd$L1 <- predict(m_L1, newdata = nd)
-  nd$Y_hat <- predict(m_Y, newdata = nd, type = "response")
-  mean(nd$Y_hat)
+  d <- long_data[sample(nrow(long_data), replace = TRUE), ]
+  gcomp(d, 1, 1) - gcomp(d, 0, 0)
 })
-quantile(boot_est, c(0.025, 0.975))
+round(quantile(boot_est, c(0.025, 0.975)), 3)
 ```
 
 ### Stata
 ```stata
-* Step 1: Fit models for L1 and Y
-glm L1 A0 L0, family(gaussian) link(identity)
-logit Y A0 A1 L1
-
-* Step 2-3: Predict under intervention A0 = 1, A1 = 1
-preserve
-  replace A0 = 1
-  replace A1 = 1
-  predict double L1_hat, xb
-  replace L1 = L1_hat
-  predict double Y_hat, pr
-  summarize Y_hat
-restore
+capture program drop gcomp
+program define gcomp, rclass
+  * Step 1: Fit models for L1 and Y
+  quietly regress L1 A0 L0
+  estimates store mL1
+  local sd = e(rmse)
+  quietly logit Y A0 A1 L0 L1
+  estimates store mY
+  preserve
+    * Step 2: Simulate L1 under the intervention (20 copies per individual)
+    quietly expand 20
+    forvalues a = 0/1 {
+      quietly replace A0 = `a'
+      quietly replace A1 = `a'
+      quietly estimates restore mL1
+      tempvar mu p
+      quietly predict double `mu', xb
+      quietly replace L1 = rnormal(`mu', `sd')
+      * Step 3: Average the predicted outcomes
+      quietly estimates restore mY
+      quietly predict double `p', pr
+      quietly summarize `p', meanonly
+      local psi`a' = r(mean)
+    }
+  restore
+  return scalar always = `psi1'
+  return scalar never  = `psi0'
+  return scalar diff   = `psi1' - `psi0'
+end
 
 * Bootstrap for 95% CI
-capture program drop gcomp_boot
-program define gcomp_boot, rclass
-  preserve
-    bsample
-    glm L1 A0 L0, family(gaussian) link(identity)
-    logit Y A0 A1 L1
-    replace A0 = 1
-    replace A1 = 1
-    predict double L1_hat, xb
-    replace L1 = L1_hat
-    predict double Y_hat, pr
-    summarize Y_hat
-    return scalar psi = r(mean)
-  restore
-end
-bootstrap r(psi), reps(500) seed(42): gcomp_boot
-estat bootstrap, all
+bootstrap always=r(always) never=r(never) diff=r(diff), ///
+  reps(500) seed(42) nodots: gcomp
+estat bootstrap, percentile
 ```
 
-To assess uncertainty, nonparametric bootstrap can be used to obtain confidence intervals.
+The estimated risk is 0.590 under "always treat" and 0.299 under "never treat", a risk difference of 0.291 (95% CI: 0.213 to 0.372). The true values are 0.589, 0.288, and 0.301.
 
-#### Assumptions
+> **Note: Draw the Covariates, Do Not Just Predict Them**
+>
+> It is tempting to replace the simulation in step 2 by the predicted mean of $L_1$. This is correct only when the outcome model is linear in $L_1$. With a logistic model, the average of the predicted risks is not the predicted risk at the average covariate value, so plugging in the mean gives a biased answer.
 
-The validity of the g-formula relies on three assumptions:
-- **Consistency:** The observed outcome equals the counterfactual outcome for the observed treatment history.
-- **Positivity:** There is a positive probability of receiving each treatment level for all covariate patterns.
-- **Sequential Exchangeability (No Unmeasured Confounding):**
-$$
-Y^{\bar{a}} \perp A_t \mid \bar{A}_{t-1}, \bar{L}_t \quad \text{for all } t
-$$
 #### Interpretation and Extensions
 
-The g-formula provides a consistent estimate of the counterfactual mean outcome under a static or dynamic treatment strategy. It generalizes standardization by incorporating time-varying covariates and treatments. The method can also be extended to simulate more complex interventions, such as treatment rules that depend on patient history.
+The g-formula provides a consistent estimate of the counterfactual mean outcome when all its models are correctly specified. Because it simulates the regime forward in time, it extends naturally to dynamic strategies: the treatment value is simply computed from the simulated history at each step.
 
-The g-formula is sensitive to model misspecification. Every component of the data-generating process must be modeled correctly. In practice, this often requires rich data and careful model diagnostics. Flexible modeling approaches, such as Super Learner, can improve robustness to misspecification.
-
-#### Summary
-
-The longitudinal g-formula is a foundational method for estimating causal effects in the presence of time-varying confounding [@Robins1986; @Daniel2018DoubleRobustness]. It is well-suited for estimating population-level effects of hypothetical interventions in longitudinal data, especially when conventional regression methods are biased due to treatment-confounder feedback. Although computationally intensive and model-dependent, it serves as a conceptual and methodological precursor to more robust estimators like TMLE.
+Its main weakness is its dependence on models for every time-varying covariate. Errors in these models accumulate over time, and even small misspecifications can lead to rejecting a true null hypothesis in large samples, a problem known as the *g-null paradox* [@Hernan2020]. A useful check is to simulate under the *observed* treatment process and compare the simulated covariates and outcomes with the real ones.
 
 ### Marginal Structural Models
 
-Marginal Structural Models (MSMs) are a class of causal models designed to estimate the marginal effect of a time-varying treatment or exposure on an outcome in the presence of time-varying confounding [@Robins2000; @Hernan2020]. Unlike traditional regression models, which condition on time-varying confounders that may be affected by prior treatment, MSMs allow for valid causal inference by modeling the treatment-outcome relationship marginally---that is, without conditioning on such intermediate variables.
-
-In longitudinal settings, the central challenge arises when confounders are affected by prior treatment. Adjusting for these confounders in a standard regression model can introduce bias, because it blocks part of the causal pathway from treatment to outcome. MSMs overcome this problem by modeling the counterfactual mean outcomes under different treatment regimes, while using inverse probability weighting (IPW) to account for confounding.
-
-Let $\bar{A}_t = (A_0, A_1, \ldots, A_t)$ be the history of treatments up to time $t$, and let $Y$ be the outcome measured at a final time point $T$. The goal of an MSM is to estimate:
+Marginal Structural Models (MSMs) are models for the counterfactual mean outcome as a function of the treatment history [@Robins2000; @Hernan2020]. They are called *marginal* because they do not condition on the time-varying confounders, and *structural* because they describe counterfactual, not observed, outcomes. A typical form is:
 $$
-\mathbb{E}[Y^{\bar{a}}]
+E[Y^{\bar{a}}] = \beta_0 + \beta_1 a_0 + \beta_2 a_1 + \cdots + \beta_{T+1} a_T.
 $$
-for different treatment regimens $\bar{a}$. These counterfactual means are modeled directly, without conditioning on intermediate covariates.
+The model can be generalized to allow for interactions, nonlinear effects, or cumulative dose, for example $E[Y^{\bar{a}}] = \beta_0 + \beta_1 \sum_t a_t$. For binary outcomes, it might be fit on the log-odds scale using a logistic link.
 
-A typical form of an MSM is:
+Because the counterfactuals are not observed, the parameters are estimated by regressing the observed outcome on the observed treatment history, weighting each individual by the inverse of the probability of having received that history. The unstabilized weight is:
 $$
-\mathbb{E}[Y^{\bar{a}}] = \beta_0 + \beta_1 a_0 + \beta_2 a_1 + \cdots + \beta_T a_T
+W_i = \prod_{t=0}^T \frac{1}{P(A_t = a_{it} \mid \bar{A}_{t-1} = \bar{a}_{i,t-1}, \bar{L}_t = \bar{l}_{it})}.
 $$
-This model expresses the expected counterfactual outcome as a function of the treatment history. It can be generalized to allow for interactions, nonlinear effects, or cumulative dose effects. For binary outcomes, the model might be fit on the log-odds scale using a logistic link.
-
-Because the true counterfactuals are not observed, MSMs are estimated using the observed outcomes weighted by the inverse probability of treatment. Inverse Probability Weighting (IPW) is a method used to address time-varying confounding in longitudinal observational studies. It reweights the sample to create a pseudo-population in which treatment assignment at each time point is independent of past confounders. This approach enables unbiased estimation of marginal causal effects when traditional regression adjustment would fail due to feedback between treatment and covariates.
-
-In longitudinal studies, confounders measured at time $t$, denoted $L_t$, often affect subsequent treatment $A_t$ and are themselves influenced by prior treatment $A_{t-1}$. This dual role of $L_t$ as both a confounder and an intermediate variable invalidates standard regression techniques, which cannot properly adjust for such variables without introducing bias.
-
-To estimate the effect of a treatment regime $\bar{a} = (a_0, \dots, a_T)$, we use IPW to account for the time-varying nature of both treatment and confounding. This involves modeling the treatment mechanism over time and assigning weights to each individual based on the inverse of their probability of receiving their observed treatment history, conditional on their covariate history.
-
-Let $\hat{e}_t(W_t) = P(A_t = a_t \mid \bar{A}_{t-1}, \bar{L}_t)$ denote the estimated probability of treatment at time $t$, given past treatment and covariate history. The unstabilized IP weight is:
+In the weighted pseudo-population, treatment at each time point is independent of the past confounders, so the association between treatment and outcome can be given a causal interpretation without conditioning on $\bar{L}_t$. Stabilized weights are preferred because they are less variable:
 $$
-W_i = \prod_{t=0}^T \frac{1}{P(A_t = a_t \mid \bar{A}_{t-1}, \bar{L}_t)}.
+SW_i = \prod_{t=0}^T \frac{P(A_t = a_{it} \mid \bar{A}_{t-1} = \bar{a}_{i,t-1})}{P(A_t = a_{it} \mid \bar{A}_{t-1} = \bar{a}_{i,t-1}, \bar{L}_t = \bar{l}_{it})}.
 $$
-Stabilized weights are often preferred to reduce variance and improve finite sample performance. They are constructed by placing a numerator that only depends on baseline or prior covariates:
-$$
-W_i^{stab} = \prod_{t=0}^T \frac{P(A_t = a_t \mid \bar{A}_{t-1})}{P(A_t = a_t \mid \bar{A}_{t-1}, \bar{L}_t)}.
-$$
-More generally,
-$$
-W_i = \prod_{t=0}^T \frac{f(A_t = a_t^i \mid \bar{A}_{t-1}^i)}{f(A_t = a_t^i \mid \bar{L}_t^i, \bar{A}_{t-1}^i)}
-$$
-These stabilized weights create a pseudo-population in which treatment is independent of confounders, allowing consistent estimation of the MSM parameters via weighted regression.
 
-1. Estimate the treatment model at each time point using logistic regression or machine learning to obtain probabilities $P(A_t \mid \bar{L}_t, \bar{A}_{t-1})$.
-2. Compute stabilized IP weights for each individual across all time points.
-3. Fit the MSM using a weighted regression model, regressing the outcome on treatment history, using the IP weights.
+The estimation proceeds in three steps:
 
-The parameters in an MSM can be interpreted as the causal effect of treatment on the outcome, averaged over the population. For example, $\beta_1$ in the above model reflects the marginal causal effect of treatment at time $t=0$, assuming correct model specification and no unmeasured confounding.
+1. Estimate the numerator and denominator treatment models at each time point.
+2. Compute the stabilized weight for each individual across all time points. Its mean should be close to 1; a mean far from 1 suggests misspecification or lack of positivity [@Cole2008b].
+3. Fit the MSM by weighted regression of the outcome on the treatment history, with a robust variance estimator or the bootstrap.
 
-MSMs can be extended to:
+> **Note: What May Go in the Numerator?**
+>
+> The numerator may include baseline covariates $L_0$ **only if the MSM also conditions on them**. If $L_0$ appears in both the numerator and the denominator, its contribution largely cancels, and the weights no longer adjust for confounding by $L_0$. Fitting the MSM without $L_0$ then gives a biased result. The rule is simple: every covariate in the numerator must also be a covariate in the MSM.
 
-- Estimate causal risk differences, odds ratios, or hazard ratios
-- Allow for dynamic treatment rules or effect modification
-- Handle survival outcomes using marginal structural Cox models
-- Use flexible models (e.g., SuperLearner) for treatment mechanism
-
-MSMs rely on key assumptions:
-
-- **No unmeasured confounding**: All confounders of the treatment-outcome relationship must be measured.
-- **Positivity**: There must be a non-zero probability of receiving each treatment at every level of confounders.
-- **Correct model specification**: For consistent estimation, both the treatment model and the MSM must be correctly specified.
-
-If these assumptions are violated, the MSM estimates may be biased or unstable. Weight truncation or flexible machine learning methods are often used to mitigate some of these issues.
-
-### Weighted Regression to Estimate the Causal Effect
+MSMs also require correct specification of the treatment models and of the MSM itself. Truncating the weights, for instance at the 1st and 99th percentiles, reduces their variance at the cost of some bias; the choice should be reported, and the analysis repeated at other levels.
 
 **Box 6.5:** Computing stabilized inverse probability of treatment weights
 
@@ -348,27 +307,24 @@ A0 <- rbinom(n, 1, plogis(0.4 * L0))
 L1 <- 0.7 * L0 + 0.9 * A0 + rnorm(n)
 A1 <- rbinom(n, 1, plogis(0.4 * L1))
 Y  <- 1.5 * A0 + 1.2 * A1 + 0.5 * L1 + rnorm(n)
-
 data <- data.frame(L0, A0, L1, A1, Y)
 
-# Numerator models (simpler)
-num_A0 <- glm(A0 ~ L0, family = binomial, data = data)
-num_A1 <- glm(A1 ~ A0 + L0, family = binomial, data = data)
+# Probability of the treatment actually received
+p_obs <- function(model, a) ifelse(a == 1, fitted(model), 1 - fitted(model))
 
-# Denominator models (full)
-den_A0 <- glm(A0 ~ L0, family = binomial, data = data)
-den_A1 <- glm(A1 ~ A0 + L0 + L1, family = binomial, data = data)
+stab_weights <- function(d) {
+  # Numerator models (treatment history only)
+  num_A0 <- glm(A0 ~ 1,  family = binomial, data = d)
+  num_A1 <- glm(A1 ~ A0, family = binomial, data = d)
+  # Denominator models (treatment and confounder history)
+  den_A0 <- glm(A0 ~ L0,           family = binomial, data = d)
+  den_A1 <- glm(A1 ~ A0 + L0 + L1, family = binomial, data = d)
+  # Stabilized weights
+  p_obs(num_A0, d$A0) / p_obs(den_A0, d$A0) *
+    p_obs(num_A1, d$A1) / p_obs(den_A1, d$A1)
+}
 
-# Get predicted probabilities
-pnum_A0 <- predict(num_A0, type = "response")
-pnum_A1 <- predict(num_A1, type = "response")
-pden_A0 <- predict(den_A0, type = "response")
-pden_A1 <- predict(den_A1, type = "response")
-
-# Compute stabilized weights
-w_A0 <- ifelse(data$A0 == 1, pnum_A0 / pden_A0, (1 - pnum_A0) / (1 - pden_A0))
-w_A1 <- ifelse(data$A1 == 1, pnum_A1 / pden_A1, (1 - pnum_A1) / (1 - pden_A1))
-data$sw <- w_A0 * w_A1
+data$sw <- stab_weights(data)
 summary(data$sw)
 ```
 
@@ -384,210 +340,179 @@ generate L1 = 0.7 * L0 + 0.9 * A0 + rnormal()
 generate A1 = rbinomial(1, invlogit(0.4 * L1))
 generate Y  = 1.5 * A0 + 1.2 * A1 + 0.5 * L1 + rnormal()
 
-* Numerator models (baseline only)
-logit A0 L0, vce(robust) nolog
+* Numerator models (treatment history only)
+logit A0, nolog
 predict double num_A0, pr
-logit A1 A0 L0, vce(robust) nolog
+logit A1 A0, nolog
 predict double num_A1, pr
 
-* Denominator models (full, including time-varying confounders)
-logit A0 L0, vce(robust) nolog
+* Denominator models (treatment and confounder history)
+logit A0 L0, nolog
 predict double den_A0, pr
-logit A1 A0 L0 L1, vce(robust) nolog
+logit A1 A0 L0 L1, nolog
 predict double den_A1, pr
 
 * Compute stabilized weights
-generate sw_A0 = num_A0 / den_A0 if A0 == 1
-replace  sw_A0 = (1 - num_A0) / (1 - den_A0) if A0 == 0
-generate sw_A1 = num_A1 / den_A1 if A1 == 1
-replace  sw_A1 = (1 - num_A1) / (1 - den_A1) if A1 == 0
-generate sw = sw_A0 * sw_A1
-summarize sw
+generate double sw_A0 = cond(A0 == 1, num_A0 / den_A0, (1 - num_A0) / (1 - den_A0))
+generate double sw_A1 = cond(A1 == 1, num_A1 / den_A1, (1 - num_A1) / (1 - den_A1))
+generate double sw = sw_A0 * sw_A1
+summarize sw, detail
 ```
 
-*Note: The complete longitudinal analysis workflow (G-formula, IPTW, MSM, AIPTW, TMLE) is available at [github.com/migariane/TutorialComputationalCausalInferenceEstimators](https://github.com/migariane/TutorialComputationalCausalInferenceEstimators).*
-
-Once the stabilized weights are estimated, they are used to fit a weighted regression model to estimate the marginal causal effect:
+The weights have a mean of 1.00 and range from 0.49 to 3.07, so there is no sign of a positivity problem. They are then used to fit the MSM.
 
 **Box 6.6:** Fitting a weighted marginal structural model
 
 ### R
 ```r
 # Fit weighted MSM
-model_weighted <- glm(Y ~ A0 + A1, weights = sw, data = data)
-summary(model_weighted)
+msm <- lm(Y ~ A0 + A1, weights = sw, data = data)
+round(coef(msm), 3)
 
-# Bootstrap 95% CI
-boot_ate <- replicate(500, {
-  idx <- sample(nrow(data), replace = TRUE)
-  d <- data[idx, ]
-  num_A0 <- glm(A0 ~ L0, family = binomial, data = d)
-  num_A1 <- glm(A1 ~ A0 + L0, family = binomial, data = d)
-  den_A0 <- glm(A0 ~ L0, family = binomial, data = d)
-  den_A1 <- glm(A1 ~ A0 + L0 + L1, family = binomial, data = d)
-  pn0 <- predict(num_A0, type = "response")
-  pn1 <- predict(num_A1, type = "response")
-  pd0 <- predict(den_A0, type = "response")
-  pd1 <- predict(den_A1, type = "response")
-  w0 <- ifelse(d$A0 == 1, pn0/pd0, (1-pn0)/(1-pd0))
-  w1 <- ifelse(d$A1 == 1, pn1/pd1, (1-pn1)/(1-pd1))
-  d$sw <- w0 * w1
-  coef(glm(Y ~ A0 + A1, weights = sw, data = d))["A1"]
+# Bootstrap 95% CI (the weights are re-estimated in each sample)
+set.seed(1)
+boot_msm <- replicate(500, {
+  d <- data[sample(nrow(data), replace = TRUE), ]
+  d$sw <- stab_weights(d)
+  b <- coef(lm(Y ~ A0 + A1, weights = sw, data = d))
+  c(b["A0"], b["A1"], joint = unname(b["A0"] + b["A1"]))
 })
-quantile(boot_ate, c(0.025, 0.975))
+round(apply(boot_msm, 1, quantile, c(0.025, 0.975)), 3)
 ```
 
 ### Stata
 ```stata
 * Fit marginal structural model with stabilized weights
 regress Y A0 A1 [pw = sw], vce(robust)
+lincom A0 + A1
 
-* Bootstrap the 95% confidence intervals
-capture program drop ATE
-program define ATE, rclass
-  capture drop num_A0 num_A1 den_A0 den_A1 sw_A0 sw_A1 sw
-  * Numerator models
-  logit A0 L0, vce(robust) nolog
-  predict double num_A0, pr
-  logit A1 A0 L0, vce(robust) nolog
-  predict double num_A1, pr
-  * Denominator models
-  logit A0 L0, vce(robust) nolog
-  predict double den_A0, pr
-  logit A1 A0 L0 L1, vce(robust) nolog
-  predict double den_A1, pr
-  * Stabilized weights
-  generate sw_A0 = num_A0 / den_A0 if A0 == 1
-  replace  sw_A0 = (1 - num_A0) / (1 - den_A0) if A0 == 0
-  generate sw_A1 = num_A1 / den_A1 if A1 == 1
-  replace  sw_A1 = (1 - num_A1) / (1 - den_A1) if A1 == 0
-  generate sw = sw_A0 * sw_A1
-  * MSM
-  regress Y A0 A1 [pw = sw], vce(robust)
-  return scalar ate = _b[A1]
+* Bootstrap 95% CI (the weights are re-estimated in each sample)
+capture program drop msmboot
+program define msmboot, rclass
+  capture drop n0 n1 d0 d1 w
+  quietly {
+    logit A0
+    predict double n0, pr
+    logit A1 A0
+    predict double n1, pr
+    logit A0 L0
+    predict double d0, pr
+    logit A1 A0 L0 L1
+    predict double d1, pr
+    generate double w = cond(A0 == 1, n0 / d0, (1 - n0) / (1 - d0)) * ///
+                        cond(A1 == 1, n1 / d1, (1 - n1) / (1 - d1))
+    regress Y A0 A1 [pw = w]
+  }
+  return scalar b0 = _b[A0]
+  return scalar b1 = _b[A1]
+  return scalar joint = _b[A0] + _b[A1]
 end
-bootstrap r(ate), reps(500) seed(1): ATE
-estat bootstrap, all
+bootstrap A0=r(b0) A1=r(b1) joint=r(joint), reps(500) seed(1) nodots: msmboot
+estat bootstrap, percentile
 ```
 
-*Note: Full longitudinal workflow available at [github.com/migariane/TutorialComputationalCausalInferenceEstimators](https://github.com/migariane/TutorialComputationalCausalInferenceEstimators).*
+The estimated effect of the first treatment is 1.87 (95% CI: 1.71 to 2.01) and that of the second is 1.18 (95% CI: 1.04 to 1.31). The true values are $1.5 + 0.9 \times 0.5 = 1.95$ and $1.2$. The effect of $A_0$ now includes the part that operates through $L_1$. The effect of "always treat" versus "never treat" is the sum of the two coefficients, 3.05 (95% CI: 2.88 to 3.21), against a true value of 3.15.
 
-This regression provides an estimate of the average treatment effect under the assumption of no unmeasured confounding and correct model specification for the treatment assignment.
-
-Inverse probability weighting is foundational for marginal structural models and central to causal inference for longitudinal data. IPW requires careful diagnostics for positivity violations and extreme weights, discussed in later sections.
+*Note: A complete longitudinal analysis workflow (G-formula, IPTW, MSM, AIPTW, TMLE) is available at [github.com/migariane/TutorialComputationalCausalInferenceEstimators](https://github.com/migariane/TutorialComputationalCausalInferenceEstimators).*
 
 ### Double Robust Methods for Longitudinal Data
 
-The methods presented so far (IPTW and the g-formula) each rely on a single model being correctly specified. IPTW requires a correct treatment model; the g-formula requires correct outcome and covariate models. In practice, we rarely know which model is correct. **Doubly robust (DR) estimators** solve this problem by combining both modeling approaches: they remain consistent if *either* the outcome model *or* the treatment model is correctly specified, not necessarily both.
+The methods presented so far each rely on one set of models. IPTW requires correct treatment models; the g-formula requires correct outcome and covariate models. **Doubly robust (DR) estimators** combine both approaches, and remain consistent if *either* the outcome models *or* the treatment models are correctly specified, not necessarily both. When treatment and confounders are measured repeatedly there are more models to get wrong, so this protection is especially valuable.
 
-For longitudinal data, this property is especially valuable because the sequential nature of treatment and confounding multiplies the opportunities for model misspecification. Two main classes of doubly robust estimators are used in longitudinal settings: **AIPTW** (Augmented Inverse Probability of Treatment Weighting), which augments IPTW with outcome regression predictions, and **LTMLE** (Longitudinal Targeted Maximum Likelihood Estimation), which adds a targeting step to optimize the bias-variance trade-off for the parameter of interest. Both methods inherit the double-robustness property while differing in their implementation complexity and finite-sample behavior.
+Both estimators in this section rest on a second way of writing the g-formula, as a sequence of regressions known as *iterated conditional expectations* [@Bang2005]. With two time points:
+$$
+\begin{aligned}
+Q_2(L_0, L_1) &= E[Y \mid A_0 = a_0, A_1 = a_1, L_0, L_1], \\
+Q_1(L_0) &= E[Q_2(L_0, L_1) \mid A_0 = a_0, L_0], \\
+E[Y^{\bar{a}}] &= E[Q_1(L_0)].
+\end{aligned}
+$$
+We work backwards: first regress the outcome on the full history, then regress the resulting predictions on the history one step earlier, and finally average. No model for the density of $L_1$ is needed. Note that $Q_1$ must *not* condition on $L_1$, which is affected by $A_0$.
 
-**Box 6.7:** AIPTW for longitudinal data: IPTW with outcome regression
+**AIPTW** (Augmented Inverse Probability of Treatment Weighting) adds a weighted residual to correct the error of each regression:
+$$
+\hat{\psi}^{\bar{a}} = \frac{1}{n} \sum_{i=1}^n \left[ \hat{Q}_1 + \frac{I(A_0 = a_0)}{\hat{g}_0} \left( \hat{Q}_2 - \hat{Q}_1 \right) + \frac{I(A_0 = a_0, A_1 = a_1)}{\hat{g}_0 \, \hat{g}_1} \left( Y - \hat{Q}_2 \right) \right],
+$$ {#eq-longaiptw}
+where $\hat{g}_0 = \hat{P}(A_0 = a_0 \mid L_0)$ and $\hat{g}_1 = \hat{P}(A_1 = a_1 \mid A_0 = a_0, L_0, L_1)$. The term inside the brackets, minus $\hat{\psi}^{\bar{a}}$, is the estimated efficient influence curve, and its variance divided by $n$ gives the standard error.
+
+**Box 6.7:** AIPTW for longitudinal data
 
 ### R
 ```r
-# Using the data structure from Box 6.5 (L0, A0, L1, A1, Y)
-set.seed(123)
-n <- 1000
-L0 <- rnorm(n)
-A0 <- rbinom(n, 1, plogis(0.4 * L0))
-L1 <- 0.7 * L0 + 0.9 * A0 + rnorm(n)
-A1 <- rbinom(n, 1, plogis(0.4 * L1))
-Y  <- 1.5 * A0 + 1.2 * A1 + 0.5 * L1 + rnorm(n)
-data <- data.frame(L0, A0, L1, A1, Y)
+# Using the data from Box 6.5 (L0, A0, L1, A1, Y)
+aiptw <- function(d, a) {
+  cf <- transform(d, A0 = a, A1 = a)
 
-# Step 1: Fit outcome models Q(A0, A1, L0, L1)
-Q_model <- lm(Y ~ A0 * A1 + L0 + L1, data = data)
+  # Step 1: Treatment models, probability of following the regime
+  g0 <- glm(A0 ~ L0,           family = binomial, data = d)
+  g1 <- glm(A1 ~ A0 + L0 + L1, family = binomial, data = d)
+  p0 <- predict(g0, newdata = cf, type = "response")
+  p1 <- predict(g1, newdata = cf, type = "response")
+  if (a == 0) { p0 <- 1 - p0; p1 <- 1 - p1 }
 
-# Step 2: Fit treatment models g(A0 | L0) and g(A1 | A0, L0, L1)
-g0 <- glm(A0 ~ L0, family = binomial, data = data)
-g1 <- glm(A1 ~ A0 + L0 + L1, family = binomial, data = data)
+  # Step 2: Iterated outcome regressions, predicted under the regime
+  d$Q2 <- predict(lm(Y ~ A0 * A1 + L0 + L1, data = d), newdata = cf)
+  d$Q1 <- predict(lm(Q2 ~ A0 + L0, data = d), newdata = cf)
 
-# Step 3: Predict outcomes and propensity scores
-data$g0_hat <- predict(g0, type = "response")
-data$g1_hat <- predict(g1, type = "response")
+  # Step 3: Add the weighted residuals (one value per individual)
+  f0 <- as.numeric(d$A0 == a)
+  f1 <- as.numeric(d$A0 == a & d$A1 == a)
+  d$Q1 + f0 / p0 * (d$Q2 - d$Q1) + f1 / (p0 * p1) * (d$Y - d$Q2)
+}
 
-# Counterfactual predictions under A0=1, A1=1
-data_cf <- data
-data_cf$A0 <- 1; data_cf$A1 <- 1
-Q_cf <- predict(Q_model, newdata = data_cf)
-Q_obs <- predict(Q_model, newdata = data)
-
-# Step 4: Compute doubly robust estimator
-# IPTW component
-iptw_wt <- (data$A0 / data$g0_hat) * (data$A1 / data$g1_hat)
-# Augmentation: add regression predictions to residuals
-dr_component <- iptw_wt * (data$Y - Q_obs) + Q_cf
-
-# ATE under always-treated vs observed
-psi_dr <- mean(Q_cf)  # E[Y^{a=(1,1)}]
-print(psi_dr)
-
-# Bootstrap for inference
-boot_dr <- replicate(500, {
-  idx <- sample(n, replace = TRUE)
-  d <- data[idx, ]
-  Q_m <- lm(Y ~ A0 * A1 + L0 + L1, data = d)
-  g0_m <- glm(A0 ~ L0, family = binomial, data = d)
-  g1_m <- glm(A1 ~ A0 + L0 + L1, family = binomial, data = d)
-  d_cf <- d; d_cf$A0 <- 1; d_cf$A1 <- 1
-  mean(predict(Q_m, newdata = d_cf))
-})
-quantile(boot_dr, c(0.025, 0.975))
+ic  <- aiptw(data, 1) - aiptw(data, 0)
+ate <- mean(ic)
+se  <- sd(ic) / sqrt(nrow(data))
+round(c(ATE = ate, SE = se, LCI = ate - 1.96 * se, UCI = ate + 1.96 * se), 3)
 ```
 
 ### Stata
 ```stata
-* Simulate data for AIPTW example
-clear all
-set seed 123
-set obs 1000
-generate L0 = rnormal()
-generate A0 = rbinomial(1, invlogit(0.4 * L0))
-generate L1 = 0.7 * L0 + 0.9 * A0 + rnormal()
-generate A1 = rbinomial(1, invlogit(0.4 * L1))
-generate Y  = 1.5 * A0 + 1.2 * A1 + 0.5 * L1 + rnormal()
-
-* Step 1: Fit outcome model Q(A0, A1, L0, L1)
-regress Y c.A0##c.A1 L0 L1
-predict double Q_obs, xb
-
-* Step 2: Fit treatment models
-logit A0 L0, vce(robust) nolog
-predict double g0_hat, pr
-logit A1 A0 L0 L1, vce(robust) nolog
-predict double g1_hat, pr
-
-* Step 3: Counterfactual predictions under A0=1, A1=1
-preserve
-  replace A0 = 1
-  replace A1 = 1
-  predict double Q_cf, xb
-  summarize Q_cf
-  return list
-restore
-
-* Bootstrap for DR estimator
-capture program drop aiptw_boot
-program define aiptw_boot, rclass
-  preserve
-    bsample
-    regress Y c.A0##c.A1 L0 L1
-    predict double Q_obs, xb
-    logit A0 L0, vce(robust) nolog
-    predict double g0_hat, pr
-    logit A1 A0 L0 L1, vce(robust) nolog
-    predict double g1_hat, pr
-    replace A0 = 1
-    replace A1 = 1
-    predict double Q_cf, xb
-    summarize Q_cf
-    return scalar psi = r(mean)
-  restore
-end
-bootstrap r(psi), reps(500) seed(42): aiptw_boot
-estat bootstrap, all
+* Using the data from Box 6.5 (L0, A0, L1, A1, Y)
+capture drop o0 o1
+generate byte o0 = A0
+generate byte o1 = A1
+forvalues a = 0/1 {
+  * Step 1: Treatment models, probability of following the regime
+  quietly logit A0 L0
+  quietly predict double p0_`a', pr
+  quietly logit A1 A0 L0 L1
+  quietly replace A0 = `a'
+  quietly predict double p1_`a', pr
+  quietly replace A0 = o0
+  if `a' == 0 {
+    quietly replace p0_0 = 1 - p0_0
+    quietly replace p1_0 = 1 - p1_0
+  }
+  * Step 2: Iterated outcome regressions, predicted under the regime
+  quietly regress Y i.A0##i.A1 L0 L1
+  quietly replace A0 = `a'
+  quietly replace A1 = `a'
+  quietly predict double Q2_`a', xb
+  quietly replace A0 = o0
+  quietly replace A1 = o1
+  quietly regress Q2_`a' A0 L0
+  quietly replace A0 = `a'
+  quietly predict double Q1_`a', xb
+  quietly replace A0 = o0
+  * Step 3: Add the weighted residuals
+  generate double dr`a' = Q1_`a' + (A0 == `a') / p0_`a' * (Q2_`a' - Q1_`a') + ///
+    (A0 == `a' & A1 == `a') / (p0_`a' * p1_`a') * (Y - Q2_`a')
+}
+generate double ic = dr1 - dr0
+* The mean is the ATE; its standard error comes from the influence curve
+mean ic
 ```
+
+The estimated effect of "always treat" versus "never treat" is 3.07 (95% CI: 2.89 to 3.25), in line with the MSM and with the true value of 3.15.
+
+**LTMLE** (Longitudinal Targeted Maximum Likelihood Estimation) uses the same ingredients, but instead of adding the residual terms at the end, it *updates* each regression in turn so that those terms average to zero. It is the extension of the targeting step of @sec-doublerobust to several time points. The backward recursion is:
+
+1. Fit $\hat{Q}_2$ and update it with an intercept-only logistic regression of $Y$, with offset $\text{logit}(\hat{Q}_2)$ and weights $I(A_0 = a_0, A_1 = a_1) / (\hat{g}_0 \hat{g}_1)$. Call the result $\hat{Q}_2^*$.
+2. Regress the *updated* $\hat{Q}_2^*$ on $A_0$ and $L_0$ to obtain $\hat{Q}_1$, and update it in the same way with weights $I(A_0 = a_0) / \hat{g}_0$. Call the result $\hat{Q}_1^*$.
+3. Average $\hat{Q}_1^*$ over the sample.
+
+Because the last step is an average of predicted probabilities, the estimate always lies between 0 and 1.
 
 **Box 6.8:** LTMLE: Manual step-by-step implementation (two time points)
 
@@ -600,42 +525,49 @@ L0 <- rbinom(n, 1, 0.5)
 A0 <- rbinom(n, 1, plogis(-0.5 + 0.8 * L0))
 L1 <- rbinom(n, 1, plogis(0.3 * A0 + 0.4 * L0))
 A1 <- rbinom(n, 1, plogis(-0.4 + 0.5 * L1 + 0.3 * A0))
-Y <- rbinom(n, 1, plogis(-1 + 0.6 * A1 + 0.5 * L1 + 0.2 * A0))
-data <- data.frame(L0, A0, L1, A1, Y)
+Y  <- rbinom(n, 1, plogis(-1 + 0.6 * A1 + 0.5 * L1 + 0.2 * A0))
+data_bin <- data.frame(L0, A0, L1, A1, Y)
 
-# Step 1: Estimate Q2 (E[Y | A0, A1, L0, L1]) -- initial outcome model at t=1
-Q2_model <- glm(Y ~ A0 + A1 + L0 + L1, data = data, family = binomial)
-Q2_pred <- predict(Q2_model, type = "response")
+# Targeting step: intercept-only logistic regression with offset and weights
+target <- function(y, Q, w) {
+  eps <- coef(glm(y ~ 1, offset = qlogis(Q), weights = w, family = quasibinomial))
+  plogis(qlogis(Q) + eps)
+}
 
-# Step 2: Estimate Q1 (E[Q2 | A0, L0, L1]) -- conditional expectation at t=0
-data$Q2 <- Q2_pred
-Q1_model <- glm(Q2 ~ A0 + L0 + L1, data = data, family = binomial)
-Q1_pred <- predict(Q1_model, type = "response")
+ltmle_manual <- function(d, a) {
+  cf <- transform(d, A0 = a, A1 = a)
 
-# Step 3: Estimate g models (treatment mechanisms)
-g1 <- glm(A1 ~ A0 + L0 + L1, data = data, family = binomial)
-g1_pred <- predict(g1, type = "response")
-g0 <- glm(A0 ~ L0, data = data, family = binomial)
-g0_pred <- predict(g0, type = "response")
+  # Step 1: Treatment models and cumulative weights
+  g0 <- glm(A0 ~ L0,           family = binomial, data = d)
+  g1 <- glm(A1 ~ A0 + L0 + L1, family = binomial, data = d)
+  p0 <- predict(g0, newdata = cf, type = "response")
+  p1 <- predict(g1, newdata = cf, type = "response")
+  if (a == 0) { p0 <- 1 - p0; p1 <- 1 - p1 }
+  H0 <- (d$A0 == a) / p0
+  H1 <- (d$A0 == a & d$A1 == a) / (p0 * p1)
 
-# Step 4: Calculate clever covariates
-# For t=1 (A1 = 1 under static intervention):
-data$H1 <- ifelse(A1 == 1, 1 / g1_pred, 0)
-# For t=0 (A0 = 1):
-data$H0 <- ifelse(A0 == 1, 1 / g0_pred, 0)
+  # Step 2: Fit Q2, predict under the regime, and target
+  Q2 <- predict(glm(Y ~ A0 + A1 + L0 + L1, family = binomial, data = d),
+                newdata = cf, type = "response")
+  d$Q2_star <- target(d$Y, Q2, H1)
 
-# Step 5: Targeting -- update Q2 using clever covariate H1
-fluct_model <- glm(Y ~ -1 + offset(qlogis(Q2_pred)) + H1,
-                   data = data, family = binomial)
-epsilon <- coef(fluct_model)["H1"]
-Q2_star <- plogis(qlogis(Q2_pred) + epsilon * data$H1)
+  # Step 3: Regress the updated Q2 on the earlier history, and target
+  Q1 <- predict(glm(Q2_star ~ A0 + L0, family = quasibinomial, data = d),
+                newdata = cf, type = "response")
+  Q1_star <- target(d$Q2_star, Q1, H0)
 
-# Step 6: Counterfactual prediction under A0=1, A1=1
-new_data <- data
-new_data$A0 <- 1; new_data$A1 <- 1
-Q2_cf <- predict(Q2_model, newdata = new_data, type = "response")
-ATE <- mean(Q2_cf) - mean(Q2_pred)
-ATE
+  # Step 4: Point estimate and efficient influence curve
+  psi <- mean(Q1_star)
+  eic <- H1 * (d$Y - d$Q2_star) + H0 * (d$Q2_star - Q1_star) + Q1_star - psi
+  list(psi = psi, eic = eic)
+}
+
+fit1 <- ltmle_manual(data_bin, 1)
+fit0 <- ltmle_manual(data_bin, 0)
+rd <- fit1$psi - fit0$psi
+se <- sd(fit1$eic - fit0$eic) / sqrt(n)
+round(c(always = fit1$psi, never = fit0$psi, RD = rd,
+        LCI = rd - 1.96 * se, UCI = rd + 1.96 * se), 3)
 ```
 
 ### Stata
@@ -649,46 +581,57 @@ generate A0 = rbinomial(1, invlogit(-0.5 + 0.8 * L0))
 generate L1 = rbinomial(1, invlogit(0.3 * A0 + 0.4 * L0))
 generate A1 = rbinomial(1, invlogit(-0.4 + 0.5 * L1 + 0.3 * A0))
 generate Y  = rbinomial(1, invlogit(-1 + 0.6 * A1 + 0.5 * L1 + 0.2 * A0))
+generate byte o0 = A0
+generate byte o1 = A1
 
-* Step 1: Estimate initial outcome model Q2
-logit Y A0 A1 L0 L1
-predict double Q2_pred, pr
+forvalues a = 0/1 {
+  quietly {
+    * Step 1: Treatment models and cumulative weights
+    logit A0 L0
+    predict double p0, pr
+    logit A1 A0 L0 L1
+    replace A0 = `a'
+    predict double p1, pr
+    replace A0 = o0
+    if `a' == 0 {
+      replace p0 = 1 - p0
+      replace p1 = 1 - p1
+    }
+    generate double H0 = (A0 == `a') / p0
+    generate double H1 = (A0 == `a' & A1 == `a') / (p0 * p1)
 
-* Step 2: Estimate Q1 (E[Q2 | A0, L0, L1])
-logit Q2_pred A0 L0 L1
-predict double Q1_pred, pr
+    * Step 2: Fit Q2, predict under the regime, and target
+    logit Y A0 A1 L0 L1
+    replace A0 = `a'
+    replace A1 = `a'
+    predict double Q2, pr
+    replace A0 = o0
+    replace A1 = o1
+    generate double off2 = logit(Q2)
+    glm Y [pw = H1], family(binomial) link(logit) offset(off2)
+    generate double Q2s = invlogit(off2 + _b[_cons])
 
-* Step 3: Estimate treatment mechanisms
-logit A1 A0 L0 L1
-predict double g1_pred, pr
-logit A0 L0
-predict double g0_pred, pr
+    * Step 3: Regress the updated Q2 on the earlier history, and target
+    glm Q2s A0 L0, family(binomial) link(logit) vce(robust)
+    replace A0 = `a'
+    predict double Q1, mu
+    replace A0 = o0
+    generate double off1 = logit(Q1)
+    glm Q2s [pw = H0], family(binomial) link(logit) offset(off1)
+    generate double Q1s = invlogit(off1 + _b[_cons])
 
-* Step 4: Clever covariate for targeting at t=1 (A1=1 intervention)
-generate H1 = 1 / g1_pred if A1 == 1
-replace  H1 = 0 if A1 == 0
-
-* Step 5: Targeting step -- update Q2
-generate logit_Q2 = logit(Q2_pred)
-logit Y, offset(logit_Q2)
-* The coefficient on H1 in a model with offset gives epsilon
-constraint 1 H1 = 1  // dummy to get coefficient
-logit Y H1, offset(logit_Q2) nolog
-* Manual update (epsilon extracted from coefficient)
-matrix eps = e(b)
-local epsilon = eps[1,1]
-generate double Q2_star = invlogit(logit_Q2 + `epsilon' * H1)
-
-* Step 6: Counterfactual under always-treated
-preserve
-  replace A0 = 1
-  replace A1 = 1
-  predict double Q2_cf, pr
-  summarize Q2_cf
-restore
+    * Step 4: Uncentered influence curve; its mean is the point estimate
+    generate double D`a' = H1 * (Y - Q2s) + H0 * (Q2s - Q1s) + Q1s
+    drop p0 p1 H0 H1 Q2 off2 Q2s Q1 off1 Q1s
+  }
+}
+generate double RD = D1 - D0
+mean D1 D0 RD
 ```
 
-This provides a manual implementation of TMLE for a simple longitudinal setup. The key insight is that the targeting step uses a clever covariate to update the initial outcome model, removing bias for the parameter of interest.
+The risk is 0.528 under "always treat" and 0.306 under "never treat", a risk difference of 0.222 (95% CI: 0.106 to 0.339). The true values are 0.527, 0.329, and 0.199. We repeated the analysis in 400 simulated datasets: the average estimate was 0.196, and the confidence interval contained the true value in 94% of them.
+
+In practice, the `ltmle` package automates these steps for any number of time points and allows the nuisance models to be estimated with Super Learner (see @sec-SuperLearner).
 
 **Box 6.9:** LTMLE using the ltmle R package
 
@@ -696,30 +639,14 @@ This provides a manual implementation of TMLE for a simple longitudinal setup. T
 ```r
 library(ltmle)
 
-# Simulate data compatible with ltmle format
-set.seed(123)
-n <- 500
-W <- rnorm(n)
-L0 <- rbinom(n, 1, plogis(0.5 * W))
-A0 <- rbinom(n, 1, plogis(-0.5 + 0.8 * L0))
-L1 <- rbinom(n, 1, plogis(0.3 * A0 + 0.4 * L0))
-A1 <- rbinom(n, 1, plogis(-0.4 + 0.5 * L1 + 0.3 * A0))
-Y <- rbinom(n, 1, plogis(-1 + 0.6 * A1 + 0.5 * L1 + 0.2 * A0 + 0.1 * W))
-
-ltmle_data <- data.frame(W, L0, A0, L1, A1, Y)
-
-# Define nodes
-Anodes <- c("A0", "A1")
-Lnodes <- c("L0", "L1")
-Ynodes <- "Y"
-
-# Fit LTMLE under a static intervention (always treat)
-result <- ltmle(data = ltmle_data,
-                Anodes = Anodes,
-                Lnodes = Lnodes,
-                Ynodes = Ynodes,
-                abar = c(1, 1),
-                SL.library = c("SL.glm", "SL.gam", "SL.mean"))
+# Using the data from Box 6.8; the columns must be in time order.
+# Covariates measured before the first treatment (L0) are treated as baseline.
+result <- ltmle(data = data_bin,
+                Anodes = c("A0", "A1"),
+                Lnodes = "L1",
+                Ynodes = "Y",
+                abar = list(c(1, 1), c(0, 0)),   # always versus never treat
+                SL.library = c("SL.glm", "SL.mean", "SL.step"))
 
 summary(result)
 ```
@@ -727,523 +654,992 @@ summary(result)
 ### Stata
 ```stata
 * Longitudinal TMLE is available in R via the ltmle package.
-* Stata users can implement the manual targeting algorithm shown in Box 6.8
-* using logit, predict, and the clever covariate construction.
-* For production use, the R ltmle package or the eltmle Stata module
-* (for single-time-point TMLE) are recommended.
+* Stata users can use the manual targeting algorithm shown in Box 6.8.
+* The eltmle Stata module implements TMLE for a single time point.
 ```
 
-This code estimates the expected outcome had everyone received treatment at both time points using SuperLearner to fit nuisance models. The output includes point estimates, standard errors, and confidence intervals.
+Passing two regimes to `abar` makes `summary()` report the mean under each regime, their difference, and, for a binary outcome, the risk ratio and odds ratio, with confidence intervals based on the efficient influence curve.
 
-Doubly robust methods combine the strengths of both modeling approaches to estimate causal effects in longitudinal studies. AIPTW offers a simple, closed-form estimator that combines IPTW with outcome regression. LTMLE extends this with a targeting step that optimizes the bias-variance tradeoff, providing semiparametric efficiency when both models are correctly specified.
+AIPTW and LTMLE are asymptotically equivalent, and both are semiparametric efficient when all the models are correct. LTMLE respects the bounds of the outcome, which makes it more stable when the weights are large. Neither can repair a lack of positivity or an unmeasured confounder.
 
 ## Part II: Time-to-event outcome
 
-### Brief Introduction to Censoring and Competing Risks
-
-In longitudinal studies, participants are followed over time to assess the effect of treatments or exposures on outcomes of interest. However, complete follow-up for all individuals is rarely achieved. When an individual's data become unavailable before the outcome is observed, the data are said to be *censored*. Censoring can arise from loss to follow-up, study dropout, or administrative end of study.
-
-Censoring is problematic because it introduces missing data in the outcome and may bias effect estimates if the reason for censoring is related to treatment or covariates. The standard assumption for valid inference in the presence of censoring is *independent censoring*---that is, the probability of being censored at any time depends only on observed covariates and treatment history, not on unmeasured factors or the potential outcomes themselves.
-
-Let $C_t$ be the indicator that a subject is censored at time $t$, and define the observed data structure as:
-$$
-O = (L_0, A_0, C_0, L_1, A_1, C_1, \dots, L_T, A_T, C_T, Y).
-$$
-A subject contributes information up until the time of censoring. If censoring depends on time-varying covariates affected by prior treatment (e.g., CD4 count in HIV studies), then standard complete-case analyses can be biased. To address this, researchers often apply *inverse probability of censoring weighting* (IPCW), where each subject's contribution is reweighted by the inverse of their probability of remaining uncensored.
-
-### Competing Risks
-
-In some longitudinal studies, individuals may experience one of several mutually exclusive outcomes. When the occurrence of one event precludes the occurrence of the primary event of interest, it is called a *competing risk*. For example, in a study of cardiovascular mortality, death from cancer acts as a competing risk.
-
-Standard survival analysis methods, such as the Kaplan-Meier estimator or Cox proportional hazards model, treat competing events as censoring, which can overestimate the cumulative incidence of the primary event. Instead, the correct estimand is often the *cumulative incidence function* (CIF), which estimates the marginal probability of experiencing each event over time.
-
-**Box 6.10:** Competing risks analysis with cumulative incidence functions
-
-### R
-```r
-library(cmprsk)
-# Simulated data: time = event time, status = event type (0=censoring, 1=event, 2=competing risk)
-set.seed(123)
-n <- 500
-time <- rexp(n, rate = 0.1)
-status <- sample(0:2, n, replace = TRUE, prob = c(0.3, 0.5, 0.2))
-group <- rbinom(n, 1, 0.5)
-
-# Estimate cumulative incidence function by group
-cif <- cuminc(time, status, group)
-plot(cif, lty = 1:2, col = c("blue", "red"))
-```
-
-### Stata
-```stata
-* Simulate competing risks data
-clear all
-set seed 123
-set obs 500
-generate time = rexponential(0.1)
-generate status = runiform()
-generate group = rbinomial(1, 0.5)
-* Recode: 0 = censored, 1 = event of interest, 2 = competing event
-recode status (0/0.3 = 0) (0.3/0.8 = 1) (0.8/1 = 2)
-
-* Declare survival data with competing risks
-stset time, failure(status == 1)
-
-* Cumulative incidence function by group
-stcompet cif = ci, compet1(2) by(group)
-* Plot cumulative incidence
-twoway (line cif time if group == 0, sort) ///
-       (line cif time if group == 1, sort), ///
-       ytitle("Cumulative Incidence") xtitle("Time")
-```
-
-### Inverse Probability of Censoring Weights (IPCW)
-
-**Box 6.11:** Inverse probability of censoring weights
-
-### R
-```r
-# Simulate dropout indicator
-library(survival)
-set.seed(456)
-n <- 500
-L0 <- rnorm(n)
-A0 <- rbinom(n, 1, plogis(0.3 * L0))
-C <- rbinom(n, 1, plogis(0.4 * A0 - 0.2 * L0)) # Censoring indicator (1 = censored)
-
-# Estimate probability of remaining uncensored
-ipcw_model <- glm(C ~ A0 + L0, family = binomial)
-p_uncensored <- 1 - predict(ipcw_model, type = "response")
-ipcw_weights <- 1 / p_uncensored
-summary(ipcw_weights)
-```
-
-### Stata
-```stata
-* Simulate data for IPCW
-clear all
-set seed 456
-set obs 500
-generate L0 = rnormal()
-generate A0 = rbinomial(1, invlogit(0.3 * L0))
-generate C  = rbinomial(1, invlogit(0.4 * A0 - 0.2 * L0))
-
-* Estimate probability of remaining uncensored
-logit C A0 L0
-predict double p_cens, pr
-generate p_uncens = 1 - p_cens
-generate ipcw = 1 / p_uncens
-summarize ipcw
-```
-
-These weights can be used in regression or IPTW analyses to adjust for informative censoring.
-
-Censoring and competing risks are both forms of missing data or information loss that, if ignored, can severely bias causal effect estimates. Proper methods such as IPCW or competing risk models are essential for valid inference in longitudinal studies.
-
 ### Motivation and Examples from Survival Analysis
 
-Time-to-event outcomes are ubiquitous in medical and epidemiological research. In studies where the outcome is the time until death, disease recurrence, or hospital readmission, researchers are often interested in whether a treatment affects the risk of the event, in *when* that effect occurs, and in how it evolves over time. Survival analysis provides the statistical framework for answering these questions.
+Time-to-event outcomes are ubiquitous in medical and epidemiological research. In studies where the outcome is the time until death, disease recurrence, or hospital readmission, researchers are often interested in whether a treatment affects the risk of the event, in *when* that effect occurs, and in how it evolves over time.
 
-Consider a cohort of patients diagnosed with advanced cancer and followed over a five-year period. Treatment regimens may change in response to disease progression, adverse events, or biomarker levels, all of which are themselves influenced by prior treatment. For instance, a patient who develops severe toxicity to first-line chemotherapy may be switched to a less intensive regimen, and this decision depends on their current performance status, which was affected by the initial treatment. In this setting, both the treatment and the confounding variables vary over time, and the outcome (time to death) is subject to right censoring because some patients are alive at the end of follow-up or are lost to follow-up.
+Consider a cohort of patients diagnosed with advanced cancer and followed over a five-year period. Treatment regimens may change in response to disease progression, adverse events, or biomarker levels, all of which are themselves influenced by prior treatment. In this setting, both the treatment and the confounding variables vary over time, and the outcome (time to death) is subject to right censoring because some patients are alive at the end of follow-up or are lost to follow-up.
 
 Other motivating examples include:
 
-- **Antiretroviral therapy (ART) in HIV-positive individuals:** CD4 count and viral load are time-varying confounders that predict both the decision to initiate or modify ART and the risk of AIDS-related mortality. These markers are themselves affected by prior ART exposure, creating the treatment-confounder feedback loop described in Part I.
-- **Blood pressure management in hypertensive patients:** Antihypertensive medications are titrated based on current blood pressure readings, which are influenced by prior treatment. The outcome (time to cardiovascular events) may be censored by non-cardiovascular death or end of study.
+- **Antiretroviral therapy (ART) in HIV-positive individuals:** CD4 count and viral load predict both the decision to initiate or modify ART and the risk of AIDS-related mortality, and are themselves affected by prior ART exposure, creating the treatment-confounder feedback loop described in Part I.
+- **Blood pressure management in hypertensive patients:** Antihypertensive medications are titrated based on current blood pressure readings, which are influenced by prior treatment. Non-cardiovascular death is a competing event for the time to a cardiovascular event.
 - **Smoking cessation and cancer recurrence:** Smoking status changes over time and may be influenced by psychosocial support interventions. The time to cancer recurrence is subject to competing risks (e.g., death from other causes).
-- **Long-term oxygen therapy in COPD patients:** Oxygen therapy decisions depend on current oxygen saturation levels, which decline over time and are affected by treatment adherence. Mortality is the primary endpoint, but follow-up may be incomplete.
+- **Long-term oxygen therapy in COPD patients:** Oxygen therapy decisions depend on current oxygen saturation levels, which decline over time and are affected by treatment adherence.
 
-In each of these examples, the data structure consists of repeated measurements of treatment, confounders, and survival status over discrete time intervals. Standard survival methods such as the Cox proportional hazards model, which typically includes only baseline covariates, cannot adequately address the time-varying confounding introduced by treatment-confounder feedback. Specialized methods that extend the g-formula and TMLE to the survival setting are therefore required.
+### Why the Hazard Ratio Is Not Enough
+
+The usual analysis of such data is a Cox model, and the usual result is a hazard ratio. Even with perfect adjustment for confounding, the hazard ratio is difficult to interpret causally, for two reasons.
+
+**Built-in selection.** The hazard at time $t$ is the event rate among those who have *survived* to $t$. If treatment prevents deaths, the frailest patients survive longer in the treated group than in the untreated group, so the two groups of survivors are no longer comparable, even in a randomized trial. The hazard ratio at each time compares groups that treatment itself has selected, and the single hazard ratio reported by a Cox model averages these comparisons over follow-up [@hernan2010hazards].
+
+**Non-collapsibility.** The hazard ratio adjusted for a strong predictor of the outcome differs from the unadjusted one even when there is no confounding (@sec-g-formula discusses the same property for the odds ratio). Hazard ratios from models with different adjustment sets are therefore not comparable, and a change after adjustment is not evidence of confounding [@greenland1999; @martinussen2013]. Differences in survival probability and in restricted mean survival time are collapsible and do not have this problem.
+
+A third problem concerns the design rather than the model. **Immortal time bias** arises when treatment groups are defined with information from after the start of follow-up. Suppose that "treated" patients are those who began chemotherapy within six months of diagnosis, while follow-up starts at diagnosis for everyone. A patient must survive long enough to start chemotherapy in order to be classified as treated, so the time between diagnosis and treatment is guaranteed to be event-free, and it is credited to the treatment. Even an ineffective treatment will then look beneficial [@suissa2008immortal].
+
+### Causal Estimands for Survival Outcomes
+
+Let $T^a$ be the time to the event that would be observed under treatment strategy $a$. The basic quantity is the counterfactual survival function $S_a(t) = P(T^a > t)$, that is, the survival curve we would observe if everyone followed strategy $a$. The most useful estimands are summaries of it:
+
+- **Survival (or risk) difference at a fixed time**, $S_1(t^*) - S_0(t^*)$. The time $t^*$ must be chosen in advance.
+- **Difference in restricted mean survival time (RMST)** up to a horizon $\tau$,
+  $$
+  \text{RMST}_1(\tau) - \text{RMST}_0(\tau), \quad \text{where} \quad \text{RMST}_a(\tau) = \int_0^\tau S_a(t) \, dt.
+  $$
+  The RMST is the area under the survival curve, and the difference is the average event-free time gained over the first $\tau$ years. It is expressed in units of time, does not require proportional hazards, and remains meaningful when the curves cross [@uno2014moving].
+- **Difference in cumulative incidence at a fixed time**, when competing events are present (see below).
+
+As in the causal roadmap of @sec-intro, the estimand and its time horizon should be written down before any model is fitted.
+
+### Design First: Emulating a Target Trial
+
+A practical way to avoid immortal time and vague estimands is to describe the randomized trial that would answer the question, and then to emulate each of its components with the observational data [@hernan2016bigdata; @hernan2016]. @tbl-target-trial does this for the example used in the following sections, a simulated registry of 2,000 patients with colorectal cancer.
+
+| Component | Question to answer | Emulation in the example |
+|---|---|---|
+| Eligibility criteria | Who would be enrolled? | Patients with a new diagnosis of colorectal cancer |
+| Treatment strategies | Which strategies are compared, including stopping and switching rules? | Guideline-concordant treatment (resection plus adjuvant chemotherapy) versus not |
+| Assignment | How is treatment assigned? | Not randomized; assumed random within levels of the baseline covariates |
+| Time zero | When do eligibility, assignment, and follow-up start? | Date of diagnosis for all three |
+| Follow-up | When does follow-up end? | Death, loss to follow-up, or 5 years |
+| Outcome | Which event? | Death from any cause |
+| Causal contrast | Which estimand, at which time? | $S_1(3) - S_0(3)$ and $\text{RMST}_1(5) - \text{RMST}_0(5)$ |
+| Analysis plan | Which estimator and diagnostics? | IPTW with censoring weights, g-formula, and TMLE |
+
+: Target trial and its emulation in the colorectal cancer example. {#tbl-target-trial}
+
+Two rules matter most. First, eligibility, treatment assignment, and the start of follow-up must coincide. Second, the strategies must say what happens after initiation. "Treated versus untreated" is not a strategy when patients start and stop treatment at different times; "start at time zero and continue until toxicity" is. In real registry data treatment starts after diagnosis, so classifying patients by the treatment they *eventually* received would break the first rule. The section on sustained strategies below describes the solution.
 
 ### Notation and Assumptions for Survival Data
 
-To formalize causal inference for time-to-event outcomes, we extend the longitudinal notation introduced in Part I. Let the time axis be divided into discrete intervals $t = 1, 2, \dots, K$, where $K$ is the maximum follow-up time. For each individual, we observe:
+We extend the notation of Part I. Follow-up is divided into intervals $t = 1, 2, \dots, K$. For each individual and interval:
 
-- $A_t$: treatment or exposure at time $t$
-- $L_t$: vector of time-varying covariates measured at the start of interval $t$
-- $C_t$: indicator that the individual is censored during interval $t$ (1 if censored, 0 otherwise)
-- $Y_t$: indicator of survival status at the end of interval $t$, where $Y_t = 1$ if the individual is still alive (i.e., has not experienced the event) and $Y_t = 0$ if the event has occurred by time $t$
+- $A_t$: treatment during interval $t$ (or $A$ when treatment is decided once, at baseline)
+- $L_t$: covariates measured at the start of interval $t$ (or $L$ for baseline covariates)
+- $C_t$: censoring indicator, with $C_t = 1$ if the individual is lost to follow-up during interval $t$
+- $Y_t$: event indicator, with $Y_t = 1$ if the event has occurred by the end of interval $t$
 
-Let $T$ denote the event time and $C$ the censoring time. The observed time is $U = \min(T, C)$, and the event indicator is $\Delta = I(T \leq C)$. An individual contributes data up to the time of censoring or the event, whichever occurs first. At each time $t$, we only observe $Y_t$ for individuals who remain at risk (i.e., those for whom $Y_{t-1} = 1$ and $C_t = 0$). In discrete time, the *hazard* at time $t$ conditional on treatment and covariate history is:
-
+An individual contributes one row of data for each interval until the event or censoring occurs, and $Y_t$ is observed only if $C_t = 0$. This is called the *person-time* (or person-interval) format. The discrete-time hazard is the probability of having the event during an interval among those who reach it:
 $$
-h(t \mid \bar{A}_t, \bar{L}_t) = P(Y_t = 0 \mid Y_{t-1} = 1, \bar{A}_t, \bar{L}_t).
+h_t(\bar{a}_t, \bar{l}_t) = P(Y_t = 1 \mid Y_{t-1} = 0, C_t = 0, \bar{A}_t = \bar{a}_t, \bar{L}_t = \bar{l}_t).
 $$
+Survival is obtained by multiplying the probabilities of not having the event in each interval, $\prod_{s \le t} (1 - h_s)$. Working with intervals allows us to use logistic regression for the hazard. The intervals should be short, but each should contain some events.
 
-The counterfactual survival probability at time $t$ under treatment regime $\bar{a} = (a_0, a_1, \dots, a_t)$ is defined as:
+@tbl-surv-assumptions lists the assumptions needed to identify $S_{\bar{a}}(t)$. None of them can be verified with the data, but indirect checks are available for most.
 
+| Assumption | Statement | What can be checked | If doubtful |
+|---|---|---|---|
+| Consistency | $Y_t = Y_t^{\bar{a}}$ if $\bar{A}_t = \bar{a}_t$ | Whether the treatment is well defined | Specify the strategy more precisely |
+| Sequential exchangeability | $Y_s^{\bar{a}} \amalg A_t \mid \bar{A}_{t-1}, \bar{L}_t, Y_{t-1} = 0, C_{t-1} = 0$ for $s \ge t$ | Balance after weighting; negative controls | Richer adjustment; sensitivity analysis (@sec-sensitivity) |
+| Positivity | Every history has a positive probability of following the strategy and of remaining uncensored | Distribution of the propensity score and weights; effective sample size | Restrict the population; truncate weights |
+| Conditionally independent censoring | $Y_s^{\bar{a}} \amalg C_t \mid \bar{A}_t, \bar{L}_t, Y_{t-1} = 0, C_{t-1} = 0$ for $s \ge t$ | Comparison of censored and retained individuals | Measure more predictors of dropout; sensitivity analysis |
+| Aligned time zero | Eligibility, assignment, and follow-up start together | Whether treatment groups use later information | Emulate a target trial |
+
+: Identification assumptions for survival outcomes. {#tbl-surv-assumptions}
+
+### Censoring and Inverse Probability of Censoring Weights (IPCW)
+
+In longitudinal studies complete follow-up for all individuals is rarely achieved. When an individual's follow-up ends before the outcome is observed, the data are said to be *censored*. Censoring can arise from loss to follow-up, study dropout, or administrative end of study.
+
+The Kaplan-Meier estimator assumes that, within each group, censored individuals have the same prognosis as those who remain. This fails when sicker or more deprived patients are more likely to be lost. The weaker assumption of @tbl-surv-assumptions is that this holds *given the measured history*. Under it, *inverse probability of censoring weighting* (IPCW) recovers the survival curve that would have been observed without loss to follow-up, by weighting each individual still under observation at time $t$ by
 $$
-S^{\bar{a}}(t) = P(Y_t^{\bar{a}} = 1),
+W^C_t = \prod_{s \le t} \frac{1}{P(C_s = 0 \mid C_{s-1} = 0, Y_{s-1} = 0, \bar{A}_s, \bar{L}_s)}.
 $$
+Individuals who remain in the study thus also represent similar individuals who were lost. These weights change over time, and they multiply the treatment weights.
 
-where $Y_t^{\bar{a}}$ indicates survival at time $t$ had the individual followed treatment regime $\bar{a}$.
+### Worked Example: a Cancer Registry Cohort
 
-**Identification assumptions.** To identify the counterfactual survival curve from observed data, the following assumptions must hold:
+The simulated cohort reproduces the structure of socioeconomic inequalities in cancer survival. Seven characteristics are recorded at diagnosis: age, sex, deprivation quintile, stage, comorbidity, emergency presentation, and detection by screening. Older, sicker, and more deprived patients are less likely to receive guideline-concordant treatment ($A = 1$), more likely to die, and more likely to be lost to follow-up. The true effect of age is curved, a feature that an analyst would not know.
 
-1. **Consistency:** The observed outcome equals the counterfactual outcome under the observed treatment history. That is, if an individual receives treatment history $\bar{A}_t = \bar{a}_t$, then $Y_t = Y_t^{\bar{a}_t}$.
-
-2. **Sequential exchangeability (no unmeasured confounding):** At each time $t$, the treatment $A_t$ is independent of future counterfactual outcomes given the observed treatment and covariate history:
-   $$
-   Y_t^{\bar{a}} \perp A_t \mid \bar{A}_{t-1}, \bar{L}_t \quad \text{for all } t.
-   $$
-
-3. **Positivity:** At each time $t$, there is a non-zero probability of receiving each treatment level for every possible covariate and treatment history:
-   $$
-   0 < P(A_t = a_t \mid \bar{A}_{t-1} = \bar{a}_{t-1}, \bar{L}_t = \bar{l}_t) < 1.
-   $$
-
-4. **Independent censoring:** The censoring mechanism is independent of the potential outcomes given the observed history. Informally, the probability of being censored at time $t$ depends only on observed covariates and treatment history, not on the unobserved event time:
-   $$
-   C_t \perp T \mid \bar{A}_t, \bar{L}_t.
-   $$
-
-When censoring depends on time-varying factors affected by prior treatment (e.g., sicker patients drop out), assumption (4) is violated. In such cases, inverse probability of censoring weighting (IPCW), introduced in Section 2.1, is used to reweight the uncensored observations and recover unbiased estimates. With these assumptions in place, we now turn to estimation methods, beginning with the g-formula for survival.
-
-#### The Nonparametric g-formula for Survival
-
-The nonparametric g-formula (also called the "extended Kaplan-Meier estimator") can be implemented using stratification and empirical averaging. Under this approach, survival probabilities are estimated directly from the observed data using inverse probability weighting or Monte Carlo simulation without parametric assumptions.
-
-Let $\bar{d}$ denote a dynamic treatment rule. The nonparametric g-formula estimates:
-$$
-\hat{S}(t \mid \bar{d}) = \frac{1}{n} \sum_{i=1}^n \prod_{s=0}^{t} \hat{P}(Y_{is} = 1 \mid \text{history}_i, A_{is} = d_s)
-$$
-This is typically implemented via simulation: for each individual, generate a pseudo-population following rule $\bar{d}$, then compute the product of conditional survival probabilities across time.
-
-#### The Parametric g-formula for Survival
-
-The parametric g-formula expresses the counterfactual survival probability at time $t$ under treatment regime $\bar{a}$ as:
-$$
-P(Y_t^{\bar{a}} = 1) = \int_{\bar{l}_t} \prod_{s=0}^{t} P(Y_s = 1 \mid Y_{s-1} = 1, A_{s} = a_{s}, L_s = l_s) f(L_s \mid \bar{L}_{s-1}, \bar{A}_{s}) d\bar{l}_t
-$$
-This formula recursively computes the survival probability at each time point, conditioning on not having failed previously. The term $P(Y_s = 1 \mid Y_{s-1} = 1, A_s, L_s)$ is the conditional survival probability given being at risk at time $s$, and $f(L_s \mid \cdot)$ represents the evolution of time-varying covariates.
-
-In practice, this approach involves specifying parametric regression models for:
-- $P(Y_s = 1 \mid Y_{s-1} = 1, A_s, L_s)$: the outcome model (e.g., pooled logistic regression)
-- $f(L_s \mid A_{s-1}, L_{s-1})$: the covariate models
-
-#### Worked Example
-
-We simulate a simple time-to-event dataset with time-varying covariates and treatment:
-
-**Box 6.12:** Simulating time-to-event data with time-varying covariates
-
-### R
-```r
-set.seed(123)
-n <- 1000
-K <- 5 # time points
-L <- matrix(NA, n, K)
-A <- matrix(NA, n, K)
-Y <- matrix(1, n, K)
-
-L[, 1] <- rnorm(n)
-A[, 1] <- rbinom(n, 1, plogis(0.5 * L[, 1]))
-
-for (t in 2:K) {
-  L[, t] <- rnorm(n, mean = 0.4 * L[, t - 1] + 0.5 * A[, t - 1])
-  A[, t] <- rbinom(n, 1, plogis(0.5 * L[, t]))
-}
-
-# Simulate event time (discrete hazard)
-hazard <- matrix(NA, n, K)
-for (t in 1:K) {
-  hazard[, t] <- plogis(-2 + 0.6 * A[, t] + 0.5 * L[, t])
-  fail <- rbinom(n, 1, hazard[, t])
-  Y[, t] <- ifelse(rowSums(Y[, 1:t, drop=FALSE]) == t, 1 - fail, 0)
-}
-
-# Reshape into long format for pooled logistic regression
-library(tidyr)
-long_data <- data.frame(id = rep(1:n, each = K),
-                        time = rep(1:K, times = n),
-                        Y = as.vector(Y),
-                        A = as.vector(A),
-                        L = as.vector(L))
-
-# Estimate conditional survival model
-model <- glm(Y ~ time + A + L, family = binomial(), data = long_data)
-```
-
-### Stata
-```stata
-* Simulate time-to-event data with time-varying covariates
-clear all
-set seed 123
-set obs 1000
-* Generate baseline
-generate L1 = rnormal()
-generate A1 = rbinomial(1, invlogit(0.5 * L1))
-* Generate follow-up times (simplified long format generation)
-* For brevity, expand to person-time using stset/stsplit after
-* declaring survival data. See Box 6.14 for the pooled logit approach.
-```
-
-To estimate the survival curve under a hypothetical intervention $A_t = 1$ for all $t$:
-
-**Box 6.13:** Estimating counterfactual survival curves under a treatment intervention
-
-### R
-```r
-pred_data <- long_data
-pred_data$A <- 1
-pred_data$Y_hat <- predict(model, newdata = pred_data, type = "response")
-
-# Compute survival curve under intervention
-surv_probs <- with(pred_data, tapply(1 - Y_hat, time, mean))
-surv_curve <- cumprod(surv_probs)
-plot(1:K, surv_curve, type = "s", ylim = c(0,1),
-     ylab = "Survival Probability", xlab = "Time")
-```
-
-### Stata
-```stata
-* Pooled logistic regression for discrete-time survival
-logit Y time A L, vce(robust)
-
-* Predict under intervention A = 1 for all time points
-preserve
-  replace A = 1
-  predict double Y_hat, pr
-  * Compute survival curve from predicted hazards
-  bysort time: egen surv = mean(1 - Y_hat)
-  generate surv_curve = surv if time == 1
-  replace surv_curve = surv_curve[_n-1] * surv if time > 1
-  * Plot survival curve
-  twoway (line surv_curve time, sort), ///
-    ytitle("Survival Probability") xtitle("Time") ///
-    ylabel(0(0.2)1)
-restore
-```
-
-#### Interpretation and Uses
-
-This approach allows estimation of the entire survival curve under hypothetical treatment strategies. It is especially useful when treatments are administered sequentially, and time-varying confounders must be appropriately adjusted.
-
-The parametric g-formula is sensitive to model misspecification. Flexible machine learning methods and data-adaptive approaches (e.g., Super Learner) can be used to reduce bias in estimating the conditional survival and covariate models.
-
-#### Summary
-
-The g-formula can be used to estimate survival curves under complex dynamic interventions in the presence of time-varying confounding. Both parametric and nonparametric implementations are possible. The parametric approach uses pooled logistic regression to estimate conditional hazards, while the nonparametric approach relies on Monte Carlo averaging. These methods provide a foundation for evaluating intervention strategies in real-world longitudinal and survival data.
-
-### TMLE for Time-to-Event Data
-
-**Introduction and Motivation**
-
-In time-to-event analyses, right censoring complicates the estimation of causal effects. Traditional approaches, such as Cox proportional hazards models, rely on strong assumptions (e.g., proportional hazards, correct model form) and typically do not target a marginal treatment effect. Targeted Maximum Likelihood Estimation (TMLE) offers a semi-parametric, double-robust framework for estimating causal effects under time-to-event data, accounting for both time-varying treatment and censoring processes. TMLE is flexible, accommodates data-adaptive estimation (e.g., via Super Learner), and targets causal parameters directly, such as survival probabilities under static or dynamic interventions. TMLE can be adapted for survival analysis where the outcome is the time until an event occurs. In this setting, we are often interested in estimating causal effects such as differences in survival probabilities or restricted mean survival time (RMST) under hypothetical interventions.
-
-TMLE provides a semi-parametric and doubly robust method for causal effect estimation that combines flexible machine learning with targeted bias reduction. In the context of survival data, it handles censoring and treatment assignment through a careful combination of outcome modeling, propensity score estimation, and the use of clever covariates.
-
-**Observed Data Structure**
-
-Let the observed data for $n$ individuals be:
-$$
-O = (W, A, \bar{L}(t), \bar{A}(t), \bar{C}(t), T, \Delta), \quad i = 1, \dots, n,
-$$
-where:
-
-- $W$: baseline covariates;
-- $A$: baseline treatment (for static intervention) or treatment history $\bar{A}(t)$ (for longitudinal interventions);
-- $\bar{L}(t)$: time-varying covariates up to time $t$;
-- $\bar{C}(t)$: censoring process up to time $t$;
-- $T$: observed time to event or censoring;
-- $\Delta = I(T \leq \tilde{T})$: event indicator (1 if observed event, 0 if censored).
-
-We observe the minimum of the event time and censoring time.
-
-**Parameter of Interest**
-
-The parameter of interest is often a marginal survival probability under a static treatment strategy:
-$$
-\Psi(P_0) = \mathbb{E}_{P_0}[S^a(t)] = P(T^a > t),
-$$
-where $T^a$ is the potential failure time under intervention $A = a$, and $S^a(t)$ is the corresponding survival curve. TMLE targets this quantity while accounting for censoring and confounding.
-
-**Efficient Influence Curve**
-
-The efficient influence curve (EIC) for the survival probability under a static treatment $a$ is:
-$$
-D^*(O) = H(t, A, W) \left[ \Delta I(T \leq t) - \hat{S}(t \mid A, W) \right] + \hat{S}(t \mid A, W) - \hat{S}^a(t),
-$$
-where $H(t, A, W)$ is a clever covariate constructed using inverse probability weights for treatment and censoring.
-
-**Step-by-Step Algorithm (Pooled TMLE)**
-
-We now describe the procedure following Petersen et al. (2014) for static interventions:
-
-1. **Estimate the initial outcome model.** Fit a pooled logistic regression model for the event indicator at each time point $t$, conditional on $A$, $W$, and $t$.
-2. **Estimate the treatment and censoring mechanisms.** Estimate $g(A \mid W)$ and $P(C \geq t \mid A, W)$.
-3. **Construct clever covariates.** Define:
-   $$
-   H_i(t) = \frac{I(A_i = a) I(T_i \geq t)}{\hat{g}(A_i \mid W_i) \hat{P}(C_i \geq t \mid A_i, W_i)}
-   $$
-4. **Target the outcome model.** Update the initial model by performing logistic regression with offset equal to the logit of the initial prediction and covariate $H_i(t)$ to estimate a fluctuation parameter $\epsilon$.
-5. **Update survival estimates.** Use the updated predicted hazards to compute the targeted survival probability:
-   $$
-   \hat{S}^a(t) = \prod_{s=1}^t \left(1 - \hat{P}(T = s \mid A = a, W) \right)
-   $$
-6. **Compute standard errors.** Use the empirical variance of the EIC across individuals to compute standard errors and confidence intervals.
-
-**Example: Manual Implementation of Pooled TMLE**
-
-We simulate a simplified dataset for illustration. Suppose we have baseline treatment $A$, covariate $W$, and time-to-event outcome $T$ (censored at time 5).
-
-**Box 6.14:** Pooled TMLE for survival: fitting the initial outcome model
+**Box 6.10:** Simulating the cancer registry cohort and the naive Kaplan-Meier comparison
 
 ### R
 ```r
 library(survival)
-library(dplyr)
 
-set.seed(123)
-n <- 500
-W <- rnorm(n)
-A <- rbinom(n, 1, plogis(W))
-hazard <- function(t, A, W) plogis(-2 + 0.5*A + 0.3*W + 0.1*t)
-T_true <- sapply(1:n, function(i) {
-  for (t in 1:5) {
-    if (runif(1) < hazard(t, A[i], W[i])) return(t)
-  }
-  return(6)
-})
-C <- sample(2:6, n, replace = TRUE)
-T_obs <- pmin(T_true, C)
-Delta <- as.integer(T_true <= C)
+tau  <- 5     # horizon, in years
+K    <- 20    # number of 3-month intervals
+covs <- c("age", "sex", "dep", "stage", "comorb", "emerg", "screen")
 
-# Step 1: Create person-time dataset
-data_long <- data.frame(
-  id = rep(1:n, each = 5),
-  t = rep(1:5, n),
-  W = rep(W, each = 5),
-  A = rep(A, each = 5),
-  T = rep(T_obs, each = 5),
-  Delta = rep(Delta, each = 5)
-) %>%
-  mutate(Y = as.integer(T == t & Delta == 1),
-         at_risk = as.integer(T >= t))
+set.seed(2026)
+n      <- 2000
+age    <- round(pmin(pmax(rnorm(n, 68, 11), 40), 90))
+agec   <- (age - 68) / 10
+sex    <- rbinom(n, 1, 0.54)
+dep    <- sample(1:5, n, TRUE, c(.18, .19, .20, .21, .22))
+depc   <- dep - 3
+screen <- rbinom(n, 1, plogis(-0.9 - 0.25 * depc - 0.30 * agec))
+stage  <- 1 + rbinom(n, 3, plogis(-0.35 + 0.18 * depc - 0.80 * screen + 0.10 * agec))
+comorb <- rbinom(n, 2, plogis(-1 + 0.45 * agec + 0.18 * depc))
+emerg  <- rbinom(n, 1, plogis(-1.6 + 0.30 * depc + 0.45 * (stage - 2.5) + 0.25 * agec))
 
-# Step 2: Fit initial pooled logistic regression (TMLE step 1)
-initial_fit <- glm(Y ~ A + W + t, family = binomial(),
-                   data = data_long, subset = at_risk == 1)
-summary(initial_fit)
+# Treatment depends on the covariates (confounding by indication)
+A <- rbinom(n, 1, plogis(1.10 - 0.60 * agec - 0.35 * agec^2 - 0.45 * comorb -
+       0.25 * depc - 0.85 * emerg + 0.40 * screen - 0.25 * (stage - 2.5) -
+       0.30 * agec * comorb))
+
+# Time to death: Weibull; the benefit of treatment decreases with stage
+rate0 <- exp(log(0.085) + 0.55 * (stage - 1) + 0.35 * agec + 0.15 * agec^2 +
+             0.30 * comorb + 0.12 * depc + 0.30 * emerg - 0.15 * screen)
+rate1 <- rate0 * exp(-(0.80 - 0.15 * (stage - 1)))
+death <- (-log(runif(n)) / ifelse(A == 1, rate1, rate0))^(1 / 1.25)
+
+# Loss to follow-up depends on deprivation and age
+cens  <- rexp(n, 0.07 * exp(0.20 * depc + 0.15 * agec))
+
+cohort <- data.frame(id = 1:n, age, sex, dep, stage, comorb, emerg, screen, A,
+                     time  = pmin(death, cens, tau),
+                     event = as.integer(death <= pmin(cens, tau)))
+
+# Naive Kaplan-Meier survival at 3 years and RMST at 5 years, by treatment
+km <- survfit(Surv(time, event) ~ A, data = cohort)
+summary(km, times = 3)$surv
+summary(km, rmean = tau)$table[, "rmean"]
 ```
 
 ### Stata
 ```stata
-* Simulate survival data for pooled TMLE
 clear all
-set seed 123
-set obs 500
-generate W = rnormal()
-generate A = rbinomial(1, invlogit(W))
-* Simulate event times (discrete, t=1..5)
-* (Simplified: generate directly rather than from hazards for brevity)
-generate T_true = ceil(6 * runiform())
-generate C_time = ceil(4 * runiform()) + 2
-generate T_obs = min(T_true, C_time)
-generate Delta = (T_true <= C_time)
+set seed 2026
+set obs 2000
+generate id     = _n
+generate age    = round(min(max(rnormal(68, 11), 40), 90))
+generate agec   = (age - 68) / 10
+generate sex    = rbinomial(1, 0.54)
+generate u      = runiform()
+generate dep    = 1 + (u > .18) + (u > .37) + (u > .57) + (u > .78)
+generate depc   = dep - 3
+generate screen = rbinomial(1, invlogit(-0.9 - 0.25 * depc - 0.30 * agec))
+generate stage  = 1 + rbinomial(3, invlogit(-0.35 + 0.18 * depc - 0.80 * screen + 0.10 * agec))
+generate comorb = rbinomial(2, invlogit(-1 + 0.45 * agec + 0.18 * depc))
+generate emerg  = rbinomial(1, invlogit(-1.6 + 0.30 * depc + 0.45 * (stage - 2.5) + 0.25 * agec))
 
-* Step 1: Expand to person-time format
-stset T_obs, failure(Delta == 1) id(id)
-stsplit t, at(failures)
-generate at_risk = (_t <= T_obs)
-generate Y = (_t == T_obs & Delta == 1)
+* Treatment depends on the covariates (confounding by indication)
+generate A = rbinomial(1, invlogit(1.10 - 0.60 * agec - 0.35 * agec^2 - 0.45 * comorb ///
+  - 0.25 * depc - 0.85 * emerg + 0.40 * screen - 0.25 * (stage - 2.5) ///
+  - 0.30 * agec * comorb))
 
-* Step 2: Fit initial pooled logistic regression
-logit Y A W t if at_risk == 1, vce(robust)
+* Time to death: Weibull; the benefit of treatment decreases with stage
+generate double rate = exp(log(0.085) + 0.55 * (stage - 1) + 0.35 * agec + 0.15 * agec^2 ///
+  + 0.30 * comorb + 0.12 * depc + 0.30 * emerg - 0.15 * screen ///
+  - A * (0.80 - 0.15 * (stage - 1)))
+generate double death = (-ln(runiform()) / rate)^(1 / 1.25)
+
+* Loss to follow-up depends on deprivation and age
+generate double cens = -ln(runiform()) / (0.07 * exp(0.20 * depc + 0.15 * agec))
+
+generate double time = min(death, cens, 5)
+generate byte event  = death <= min(cens, 5)
+
+* Naive Kaplan-Meier survival at 3 years and RMST at 5 years, by treatment
+stset time, failure(event) id(id)
+sts list, by(A) at(0 3 5)
+stci, by(A) rmean
 ```
 
-The subsequent steps include estimating censoring weights, constructing the clever covariate, performing the targeting update, and computing the survival curve. For brevity, we refer readers to code-based tutorials (e.g., TMLEbook) or the `ltmle` package for full pipelines.
+The naive three-year survival is 0.686 in the treated and 0.273 in the untreated, a difference of 0.413. The naive difference in RMST is 1.71 years. The true values, computed from the simulation model, are a survival difference of 0.165 and an RMST difference of 0.66 years. The naive comparison exaggerates the benefit more than twofold, because the treated patients were younger, less deprived, and diagnosed earlier.
 
-**Example: TMLE with the `ltmle` Package**
+All the estimators below use the same person-time data. The dataset contains $K = 20$ rows for every patient, so that we can predict under each treatment for the whole of follow-up, with an indicator for the rows in which the patient was actually at risk.
 
-We now implement TMLE for a longitudinal survival setting using the `ltmle` package. This automates estimation of survival curves under static interventions.
+**Box 6.11:** Creating the person-time dataset
 
-**Box 6.15:** TMLE for survival using the ltmle package
+### R
+```r
+make_person_time <- function(d) {
+  k <- pmin(findInterval(d$time, seq(0, tau, length.out = K + 1), left.open = TRUE), K)
+  p <- d[rep(seq_len(nrow(d)), each = K), ]
+  p$t    <- rep(1:K, times = nrow(d))          # interval number
+  last   <- p$t == rep(k, each = K)            # interval in which follow-up ends
+  p$last <- last
+  p$risk <- p$t <= rep(k, each = K)            # still at risk at the start of interval
+  p$C    <- as.integer(last & p$event == 0 & p$time < tau)   # lost to follow-up
+  p$Y    <- as.integer(last & p$event == 1)                  # event
+  p$obs  <- p$risk & p$C == 0                  # event status is observed
+  p
+}
+pt <- make_person_time(cohort)
+
+# Survival from hazards (rows sorted by id and t), and RMST from a survival curve
+surv_prob <- function(h) as.vector(apply(matrix(1 - h, nrow = K), 2, cumprod))
+rmst      <- function(S) sum((c(1, S[-K]) + S) / 2) * tau / K
+
+c(rows_at_risk = sum(pt$risk), deaths = sum(pt$Y), censored = sum(pt$C),
+  min_deaths_per_interval = min(tapply(pt$Y, pt$t, sum)))
+```
+
+### Stata
+```stata
+generate k = min(ceil(time / 0.25), 20)     // interval in which follow-up ends
+expand 20
+bysort id: generate t = _n                  // interval number
+generate byte risk = t <= k                 // still at risk at the start of interval
+generate byte C = t == k & event == 0 & time < 5       // lost to follow-up
+generate byte Y = t == k & event == 1                  // event
+generate byte obs = risk & C == 0           // event status is observed
+generate byte A_obs = A
+global covs age sex dep stage comorb emerg screen
+tabstat Y C if risk, by(t) statistics(sum)
+```
+
+Every interval contains at least 22 deaths, so a separate baseline hazard can be estimated for each.
+
+### Inverse Probability Weighted Survival Curves
+
+The first estimator weights each patient by the inverse probability of the treatment received and of remaining uncensored. The weighted hazard in each interval is the weighted number of events divided by the weighted number at risk, and multiplying over intervals gives a weighted version of the Kaplan-Meier estimator. Stabilizing the treatment weights by the marginal probability $P(A = a)$ would make no difference here, because this constant cancels within each treatment group.
+
+Three diagnostics should accompany the estimate: the balance of each covariate after weighting (standardized mean differences below about 0.1), the *effective sample size* $(\sum w)^2 / \sum w^2$, and the change in the estimate when the weights are truncated.
+
+**Box 6.12:** Survival curves by inverse probability of treatment and censoring weighting
+
+### R
+```r
+# Treatment model (one row per patient) and censoring model (rows at risk)
+mod_A <- glm(reformulate(covs, "A"), family = binomial, data = cohort)
+mod_C <- glm(reformulate(c("A", covs, "t"), "C"), family = binomial,
+             data = pt, subset = risk)
+
+# Probability of treatment a, and of remaining uncensored through t under a
+prob_A <- function(a) {
+  p <- predict(mod_A, newdata = pt, type = "response")
+  if (a == 1) p else 1 - p
+}
+prob_uncens <- function(a)
+  surv_prob(predict(mod_C, newdata = transform(pt, A = a), type = "response"))
+
+ipw_curve <- function(a) {
+  w <- (pt$A == a) / (prob_A(a) * prob_uncens(a))
+  h <- tapply(w * pt$Y * pt$obs, pt$t, sum) / tapply(w * pt$obs, pt$t, sum)
+  cumprod(1 - h)
+}
+ipw1 <- ipw_curve(1)
+ipw0 <- ipw_curve(0)
+round(c(S1_3 = ipw1[[12]], S0_3 = ipw0[[12]], diff = ipw1[[12]] - ipw0[[12]],
+        dRMST = rmst(ipw1) - rmst(ipw0)), 3)
+
+# Diagnostics for the treatment weights: balance and effective sample size
+e <- fitted(mod_A)
+w <- ifelse(cohort$A == 1, 1 / e, 1 / (1 - e))
+smd <- function(x, w) {
+  g <- cohort$A == 1
+  (weighted.mean(x[g], w[g]) - weighted.mean(x[!g], w[!g])) /
+    sqrt((var(x[g]) + var(x[!g])) / 2)
+}
+round(sapply(cohort[covs], function(x)
+  c(before = smd(x, rep(1, n)), after = smd(x, w))), 2)
+tapply(w, cohort$A, function(w) sum(w)^2 / sum(w^2))
+```
+
+### Stata
+```stata
+* Treatment model (one row per patient) and censoring model (rows at risk)
+quietly logit A $covs if t == 1
+predict double e, pr
+quietly logit C A $covs t if risk
+forvalues a = 0/1 {
+  quietly replace A = `a'
+  quietly predict double pc`a', pr
+  * Probability of remaining uncensored through t under treatment a
+  bysort id (t): generate double G`a' = exp(sum(ln(1 - pc`a')))
+}
+quietly replace A = A_obs
+
+* Weighted hazards and survival curves
+generate double w = cond(A == 1, 1 / (e * G1), 1 / ((1 - e) * G0))
+preserve
+  keep if obs
+  collapse (mean) h = Y [aw = w], by(A t)
+  bysort A (t): generate double S = exp(sum(ln(1 - h)))
+  list A t S if t == 12
+  * RMST: area under the curve by the trapezoidal rule
+  bysort A (t): generate double area = 0.25 * (cond(_n == 1, 1, S[_n-1]) + S) / 2
+  collapse (sum) RMST = area, by(A)
+  list
+restore
+
+* Effective sample size of the treatment weights
+generate double wa = cond(A == 1, 1 / e, 1 / (1 - e))
+generate double wa2 = wa^2
+forvalues a = 0/1 {
+  quietly summarize wa if t == 1 & A == `a'
+  local sw = r(sum)
+  quietly summarize wa2 if t == 1 & A == `a'
+  display "Effective sample size, A = `a': " %6.0f `sw'^2 / r(sum)
+}
+```
+
+Weighting reduces the survival difference from 0.413 to 0.185 and the RMST difference from 1.71 to 0.78 years. Six of the seven covariates are well balanced after weighting, with standardized mean differences below 0.1 in absolute value. Age is not: its difference falls from 0.69 to 0.21, a sign that the treatment model, which is linear in age, is not adequate. The effective sample size is 979 of 1,214 treated patients and only 336 of 786 untreated patients, because a few patients who were very likely to be treated, but were not, receive large weights. Confidence intervals can be obtained by bootstrapping *patients*, not rows, and repeating the whole procedure, including the estimation of the weights.
+
+### The Parametric G-formula for Survival
+
+With a baseline treatment, the g-formula for survival standardizes the conditional survival curves over the distribution of the baseline covariates:
+$$
+S_a(t) = \int \prod_{s=1}^{t} \left[ 1 - h_s(a, l) \right] f(l) \, dl.
+$$
+In practice, we fit a *pooled logistic regression* for the hazard to the person-time data, predict the hazard for each patient in each interval under $A = a$, multiply within each patient to obtain an individual survival curve, and average the curves over the patients.
+
+> **Note: The Order of the Operations Matters**
+>
+> The survival curves must be computed for each individual first and averaged afterwards. Averaging the hazards over individuals and then multiplying gives a different, incorrect answer, because the composition of the group still at risk changes over time. For the same reason, the curve for a patient with average covariates is not the average curve.
+
+**Box 6.13:** Parametric g-formula for survival with a baseline treatment
+
+### R
+```r
+# Pooled logistic regression for the hazard, one intercept per interval
+mod_Y <- glm(reformulate(c("A", covs, "factor(t)"), "Y"), family = binomial,
+             data = pt, subset = obs)
+
+# Hazards for every patient and interval under treatment a
+haz <- function(a)
+  predict(mod_Y, newdata = transform(pt, A = a), type = "response")
+
+# Individual survival curves, then the average at each time
+g1 <- tapply(surv_prob(haz(1)), pt$t, mean)
+g0 <- tapply(surv_prob(haz(0)), pt$t, mean)
+round(c(S1_3 = g1[[12]], S0_3 = g0[[12]], diff = g1[[12]] - g0[[12]],
+        dRMST = rmst(g1) - rmst(g0)), 3)
+
+plot(0:K * tau / K, c(1, g1), type = "s", ylim = c(0, 1),
+     xlab = "Years since diagnosis", ylab = "Survival probability")
+lines(0:K * tau / K, c(1, g0), type = "s", lty = 2)
+legend("topright", c("Treated", "Untreated"), lty = 1:2, bty = "n")
+```
+
+### Stata
+```stata
+* Pooled logistic regression for the hazard, one intercept per interval
+quietly logit Y A $covs i.t if obs
+forvalues a = 0/1 {
+  quietly replace A = `a'
+  quietly predict double h`a', pr
+  * Individual survival curves
+  bysort id (t): generate double S`a' = exp(sum(ln(1 - h`a')))
+}
+quietly replace A = A_obs
+
+* Average at each time
+preserve
+  collapse (mean) S1 S0, by(t)
+  generate double diff = S1 - S0
+  list t S1 S0 diff if t == 12
+  generate double area = 0.25 * (cond(_n == 1, 0, diff[_n-1]) + diff) / 2
+  quietly summarize area
+  display "Difference in RMST at 5 years: " %5.3f r(sum)
+  twoway line S1 S0 t, ytitle("Survival probability") ///
+    xtitle("Interval (3 months)") ylabel(0(0.2)1)
+restore
+```
+
+The g-formula gives a three-year survival of 0.597 under treatment and 0.401 without it, a difference of 0.196, and a difference in RMST of 0.79 years. The pooled logistic model used here assumes that the odds ratio for treatment is the same in all intervals. The assumption can be relaxed by adding an interaction between treatment and time.
+
+### TMLE for Time-to-Event Data
+
+The weighted estimator is only as good as the treatment and censoring models, and the g-formula is only as good as the hazard model. TMLE combines them. For survival at time $t$ under $A = a$, it is consistent if *either* the hazard model *or* both the treatment and the censoring models are correct [@talbot2025guidelines].
+
+Let $g_a(L) = P(A = a \mid L)$, let $G_s(a, L) = \prod_{r \le s} P(C_r = 0 \mid C_{r-1} = 0, Y_{r-1} = 0, A = a, L)$ be the probability of remaining uncensored through interval $s$, and let $S_s(a, L) = \prod_{r \le s} [1 - h_r(a, L)]$ be the conditional survival curve. The efficient influence curve for $S_a(t)$ is:
+$$
+D(O) = - \sum_{s=1}^{t} I(Y_{s-1} = 0, C_s = 0) \, H_s \left[ Y_s - h_s(a, L) \right] + S_t(a, L) - S_a(t),
+$$ {#eq-survic}
+with the clever covariate
+$$
+H_s = \frac{I(A = a)}{g_a(L) \, G_s(a, L)} \times \frac{S_t(a, L)}{S_s(a, L)}.
+$$ {#eq-survclever}
+The first factor contains the treatment and censoring weights used above. The second measures how much a change in the hazard during interval $s$ matters for survival at $t$.
+
+**Step-by-Step Algorithm**
+
+1. **Estimate the initial hazard.** Fit the pooled logistic regression and predict $h_s(a, L)$ for every patient and every interval up to $t$ (as in Box 6.13).
+2. **Estimate the treatment and censoring mechanisms**, $g_a(L)$ and $G_s(a, L)$ (as in Box 6.12).
+3. **Compute the clever covariate** $H_s$ from @eq-survclever.
+4. **Target the hazard.** Regress $Y_s$ on $H_s$, without intercept and with offset $\text{logit}(h_s)$, in the rows where the event status is observed. Update the hazard with the estimated coefficient $\epsilon$.
+5. **Iterate.** The clever covariate depends on the hazard, so steps 3 and 4 are repeated until the empirical mean of the first term in @eq-survic is negligible.
+6. **Compute the survival probability** by averaging the individual survival curves at $t$, and its standard error from the variance of the efficient influence curve.
+
+**Box 6.14:** TMLE for survival, step by step
+
+### R
+```r
+# Survival at interval t0 under treatment a, targeted to that time point
+tmle_surv <- function(a, t0, h, pA, pC) {
+  use  <- pt$t <= t0
+  y    <- pt$Y[use]
+  obs  <- pt$obs[use]
+  h    <- h[use]
+  # Steps 1-2: initial hazard and weights
+  ipw  <- 1 / (pA * pC)[use]
+  arm  <- pt$A[use] == a
+  rows <- obs & arm
+  mat  <- function(x) matrix(x, nrow = t0)               # one column per patient
+  for (i in 1:20) {
+    # Step 3: clever covariate
+    S  <- apply(mat(1 - h), 2, cumprod)
+    S  <- mat(S)
+    H  <- ipw * as.vector(rep(S[t0, ], each = t0) / S)
+    # Step 5: stop when the score is negligible
+    if (abs(sum((H * (y - h))[rows])) / ncol(S) < 1e-6) break
+    # Step 4: fluctuate the hazard
+    eps <- coef(glm(y[rows] ~ -1 + H[rows], offset = qlogis(h[rows]),
+                    family = binomial))
+    h   <- plogis(qlogis(h) + eps * H)
+  }
+  # Step 6: point estimate and efficient influence curve (one value per patient)
+  psi <- mean(S[t0, ])
+  eic <- -colSums(mat(H * (y - h) * rows)) + S[t0, ] - psi
+  list(psi = psi, eic = eic)
+}
+
+# Whole curve for one arm: target each interval in turn
+tmle_curve <- function(a, h = haz(a), pA = prob_A(a), pC = prob_uncens(a)) {
+  fits <- lapply(1:K, function(t0) tmle_surv(a, t0, h, pA, pC))
+  list(S = sapply(fits, `[[`, "psi"), eic = sapply(fits, `[[`, "eic"))
+}
+
+# Differences in 3-year survival and 5-year RMST with 95% CI
+contrast <- function(f1, f0) {
+  wt  <- rep(tau / K, K); wt[K] <- wt[K] / 2             # trapezoidal rule
+  eic <- f1$eic - f0$eic
+  est <- c(diff_S3 = f1$S[12] - f0$S[12], diff_RMST = rmst(f1$S) - rmst(f0$S))
+  se  <- c(sd(eic[, 12]), sd(eic %*% wt)) / sqrt(n)
+  round(cbind(est, se, lower = est - 1.96 * se, upper = est + 1.96 * se), 3)
+}
+
+tm1 <- tmle_curve(1)
+tm0 <- tmle_curve(0)
+round(c(S1_3 = tm1$S[12], S0_3 = tm0$S[12]), 3)
+contrast(tm1, tm0)
+```
+
+### Stata
+```stata
+* TMLE of 3-year survival (interval 12), reusing e, G0, G1, h0, and h1 (Boxes 6.12-6.13)
+local t0 = 12
+forvalues a = 0/1 {
+  * Steps 1-2: initial hazard and weights
+  generate double hs = h`a' if t <= `t0'
+  generate double ipw = 1 / (cond(`a' == 1, e, 1 - e) * G`a') if t <= `t0'
+  generate byte rows = obs & A == `a' & t <= `t0'
+  local converged = 0
+  while !`converged' {
+    * Step 3: clever covariate
+    capture drop S St H off score
+    quietly bysort id (t): generate double S = exp(sum(ln(1 - hs))) if t <= `t0'
+    quietly bysort id (t): generate double St = S[`t0']
+    quietly generate double H = ipw * St / S
+    * Step 5: stop when the score is negligible
+    quietly generate double score = cond(rows, H * (Y - hs), 0)
+    quietly summarize score
+    if abs(r(sum)) / 2000 < 1e-6 local converged = 1
+    else {
+      * Step 4: fluctuate the hazard
+      quietly generate double off = logit(hs)
+      quietly logit Y H if rows, offset(off) noconstant
+      quietly replace hs = invlogit(off + _b[H] * H) if t <= `t0'
+    }
+  }
+  * Step 6: uncentered influence curve (one value per patient)
+  quietly bysort id (t): egen double sumscore = total(score)
+  generate double D`a' = St - sumscore
+  drop hs ipw rows S St H score sumscore
+  capture drop off
+}
+generate double diff = D1 - D0
+mean D1 D0 diff if t == 1
+```
+
+TMLE estimates a three-year survival of 0.596 under treatment and 0.390 without it, a difference of 0.206 (95% CI: 0.149 to 0.263). The difference in RMST is 0.85 years (95% CI: 0.65 to 1.05). We interpret this as follows: "if all patients had received guideline-concordant treatment, they would have lived on average 0.85 years longer during the first five years after diagnosis than if none had received it".
+
+#### Data-adaptive estimation with Super Learner
+
+TMLE is not closer to the truth than the g-formula in this sample. Both use main terms only, although the effect of age is curved in all the processes. Double robustness protects against *one* set of models being wrong; it does not help when all of them are wrong in the same way. The remedy is to estimate them flexibly with Super Learner (@sec-SuperLearner). Only the initial predictions change; the targeting step is the same.
+
+**Box 6.15:** TMLE for survival with Super Learner
+
+### R
+```r
+library(SuperLearner)
+library(earth)
+lib <- c("SL.mean", "SL.glm", "SL.earth")   # constant, linear, and spline learners
+X   <- c("A", covs, "t")
+
+# The argument id keeps all the rows of a patient in the same fold
+set.seed(2026)
+sl_A <- SuperLearner(cohort$A, cohort[covs], family = binomial(),
+                     SL.library = lib, cvControl = list(V = 5))
+sl_C <- with(pt[pt$risk, ], SuperLearner(C, pt[pt$risk, X], family = binomial(),
+                     SL.library = lib, id = id, cvControl = list(V = 5)))
+sl_Y <- with(pt[pt$obs, ], SuperLearner(Y, pt[pt$obs, X], family = binomial(),
+                     SL.library = lib, id = id, cvControl = list(V = 5)))
+round(rbind(treatment = sl_A$coef, censoring = sl_C$coef, event = sl_Y$coef), 2)
+
+sl_pred <- function(fit, a)
+  predict(fit, newdata = transform(pt, A = a)[X], onlySL = TRUE)$pred[, 1]
+
+tmle_sl <- function(a) {
+  pA <- rep(sl_A$SL.predict[, 1], each = K)
+  tmle_curve(a, h = sl_pred(sl_Y, a), pA = if (a == 1) pA else 1 - pA,
+             pC = surv_prob(sl_pred(sl_C, a)))
+}
+sl1 <- tmle_sl(1)
+sl0 <- tmle_sl(0)
+round(c(S1_3 = sl1$S[12], S0_3 = sl0$S[12]), 3)
+contrast(sl1, sl0)
+```
+
+### Stata
+```stata
+* Super Learner is not part of official Stata. The predictions e, G0, G1, h0, and h1
+* used in Box 6.14 can come from any other model. For example, restricted cubic
+* splines for age relax the linearity assumption:
+drop D0 D1 diff
+capture drop ages*
+mkspline ages = age, cubic nknots(4)
+global covs2 ages1 ages2 ages3 sex dep stage comorb emerg screen
+* Refit the models of Boxes 6.12 and 6.13 with $covs2 in place of $covs,
+* and run Box 6.14 again.
+```
+
+The spline learner receives a weight of 0.54 in the treatment model, a sign that the linear model was not adequate. The survival difference is now 0.180 (95% CI: 0.130 to 0.229) and the RMST difference 0.77 years (95% CI: 0.61 to 0.94).
+
+Super Learner should be used with some care. The standard error from the influence curve is valid only if the learners converge fast enough and do not overfit the sample; very flexible learners, such as random forests or boosting, should be combined with cross-fitting (see the discussion of CV-TMLE in @sec-doublerobust) [@zivich2021crossfit; @talbot2025guidelines]. In person-time data, the cross-validation folds must be formed by patient, not by row.
+
+### Comparing the Estimators
+
+| Method | $S_1(3)$ | $S_0(3)$ | Difference | Difference in RMST (years) |
+|---|---|---|---|---|
+| Truth | 0.586 | 0.421 | 0.165 | 0.662 |
+| Naive Kaplan-Meier | 0.686 | 0.273 | 0.413 | 1.711 |
+| IPTW with IPCW | 0.613 | 0.429 | 0.185 | 0.775 |
+| G-formula | 0.597 | 0.401 | 0.196 | 0.788 |
+| TMLE (main terms) | 0.596 | 0.390 | 0.206 | 0.848 |
+| TMLE (Super Learner) | 0.587 | 0.407 | 0.180 | 0.774 |
+
+: Three-year survival and difference in restricted mean survival time over five years, by method, in the simulated cohort of 2,000 patients. {#tbl-surv-results}
+
+@tbl-surv-results shows that adjustment matters far more than the choice of estimator: every causal method removes most of the bias of the naive comparison. The differences among them are small relative to the standard error of about 0.1 years for the RMST, so a single dataset cannot tell us which one is best. A replication study with 200 simulated cohorts from the same data-generating process, using ten intervals instead of twenty for the discrete-time estimators, showed the smallest bias in the RMST difference for TMLE with Super Learner (0.05 years), followed by the g-formula (0.06 to 0.07 years), and the largest for weighting and for TMLE with main-terms models (0.13 years); its code is available at [github.com/migariane/causal-inference-survival-tutorial-code](https://github.com/migariane/causal-inference-survival-tutorial-code).
+
+@tbl-estimators summarizes what each family of estimators requires.
+
+| Method | Models needed | Consistent if | Main diagnostics | Typical failure |
+|---|---|---|---|---|
+| IPTW with IPCW | Treatment and censoring | Both are correct | Balance, weights, effective sample size | Extreme weights |
+| G-formula | Hazard (and covariates, if time-varying) | All are correct | Observed versus predicted curves | Misspecification, extrapolation |
+| AIPTW and TMLE | All of the above | Hazard model, or treatment and censoring models, correct | Mean of the influence curve, weights | Large weights; all models wrong |
+
+: Requirements of the estimators of counterfactual survival curves. {#tbl-estimators}
+
+We recommend fitting at least two estimators that rely on different models. If they disagree, at least one model is wrong. If they agree, the evidence is weaker, because, as we have just seen, models that share the same misspecification can agree on a wrong answer. The primary estimator should be specified in advance, and not chosen after seeing the results.
+
+### Competing Risks
+
+In some studies, individuals may experience one of several mutually exclusive events. When the occurrence of one event precludes the occurrence of the event of interest, it is called a *competing risk* [@austin2016]. For example, in a study of cancer mortality, death from another cause is a competing event.
+
+If competing events are treated as censoring, one minus the Kaplan-Meier estimator overestimates the probability of the event, because it refers to a hypothetical world in which the competing event has been eliminated. The probability of the event in the real world is the *cumulative incidence function* (CIF). With two causes and discrete-time cause-specific hazards $h^{(1)}_s$ and $h^{(2)}_s$, it is:
+$$
+F^{(1)}(t) = \sum_{s=1}^{t} h^{(1)}_s \prod_{r < s} \left[ 1 - h^{(1)}_r - h^{(2)}_r \right].
+$$
+The causal estimand is usually the difference in the CIF at a fixed time, $F^{(1)}_1(t^*) - F^{(1)}_0(t^*)$, which is the *total effect* of treatment on the event. It includes any effect that operates through the competing event: a treatment that prevents deaths from other causes leaves more people at risk of dying from cancer [@young2020]. Cause-specific hazard ratios are useful to study mechanisms, and the subdistribution hazard ratio of the Fine and Gray model [@fine1999proportional] is linked to the CIF, but neither is a difference in risk.
+
+In the next box, the deaths of the previous cohort are treated as cancer deaths, and we add deaths from other causes, which are more frequent in older patients with comorbidity.
+
+**Box 6.16:** Competing risks: crude and weighted cumulative incidence
+
+### R
+```r
+# Add a competing event: 0 = censored, 1 = cancer death, 2 = other death
+set.seed(13)
+other <- rexp(n, 0.04 * exp(0.55 * agec + 0.35 * comorb))
+cr <- cohort
+cr$event <- ifelse(other < cohort$time, 2L, cohort$event)
+cr$time  <- pmin(cohort$time, other)
+
+pt_cr <- make_person_time(cr)
+pt_cr$Y1 <- pt_cr$Y                                      # cancer death
+pt_cr$Y2 <- as.integer(pt_cr$last & pt_cr$event == 2)    # other death
+
+# Treatment weights as in Box 6.12; the censoring model is refitted
+mod_C2 <- glm(reformulate(c("A", covs, "t"), "C"), family = binomial,
+              data = pt_cr, subset = risk)
+
+cif <- function(a, weighted = TRUE) {
+  w <- as.numeric(pt_cr$A == a) * pt_cr$obs
+  if (weighted) w <- w / (prob_A(a) * surv_prob(
+    predict(mod_C2, newdata = transform(pt_cr, A = a), type = "response")))
+  h1 <- tapply(w * pt_cr$Y1, pt_cr$t, sum) / tapply(w, pt_cr$t, sum)
+  h2 <- tapply(w * pt_cr$Y2, pt_cr$t, sum) / tapply(w, pt_cr$t, sum)
+  S  <- cumprod(1 - h1 - h2)
+  S_prev <- c(1, S[-K])
+  c(cancer = cumsum(h1 * S_prev)[[12]], other = cumsum(h2 * S_prev)[[12]],
+    alive = S[[12]])
+}
+round(rbind(crude_1    = cif(1, FALSE), crude_0    = cif(0, FALSE),
+            weighted_1 = cif(1),        weighted_0 = cif(0)), 3)
+```
+
+### Stata
+```stata
+* Add a competing event: 0 = censored, 1 = cancer death, 2 = other death
+keep id $covs agec A time event e t
+keep if t == 1
+drop t
+set seed 13
+generate double other = -ln(runiform()) / (0.04 * exp(0.55 * agec + 0.35 * comorb))
+replace event = 2 if other < time
+replace time  = min(time, other)
+
+* Person-time data, as in Box 6.11
+generate k = min(ceil(time / 0.25), 20)
+expand k
+bysort id: generate t = _n
+generate byte C  = t == k & event == 0 & time < 5
+generate byte Y1 = t == k & event == 1
+generate byte Y2 = t == k & event == 2
+
+* Treatment weights as in Box 6.12; the censoring model is refitted
+quietly logit C A $covs t
+predict double pc, pr
+bysort id (t): generate double G = exp(sum(ln(1 - pc)))
+generate double w = cond(A == 1, 1 / e, 1 / (1 - e)) / G
+
+* Cumulative incidence at 3 years (use w = 1 for the crude estimates)
+keep if C == 0
+collapse (mean) h1 = Y1 h2 = Y2 [aw = w], by(A t)
+bysort A (t): generate double S = exp(sum(ln(1 - h1 - h2)))
+bysort A (t): generate double S_prev = cond(_n == 1, 1, S[_n-1])
+bysort A (t): generate double CIF1 = sum(h1 * S_prev)
+bysort A (t): generate double CIF2 = sum(h2 * S_prev)
+list A CIF1 CIF2 S if t == 12
+```
+
+After weighting, the three-year risk of cancer death is 0.354 under treatment and 0.531 without it, a difference of $-0.177$, whereas the crude difference is $-0.377$. The true difference is $-0.157$ (0.376 versus 0.533). The weighted risk of death from other causes is *higher* under treatment (0.118 versus 0.071), although in the simulation treatment has no effect on those deaths: patients whose cancer death is prevented live long enough to die of something else. This is why all the competing events should be reported together.
+
+### Sustained Treatment Strategies and Time-Varying Confounding
+
+We now combine the two parts of the chapter: treatment is revised in every interval, in response to covariates that earlier treatment has modified, and the outcome is a survival time. The g-formula for a strategy $\bar{a}$ is:
+$$
+S_{\bar{a}}(t) = \int_{\bar{l}_t} \prod_{s=1}^{t} \left[ 1 - h_s(\bar{a}_s, \bar{l}_s) \right] f(l_s \mid \bar{a}_{s-1}, \bar{l}_{s-1}, Y_{s-1} = 0) \, d\bar{l}_t.
+$$
+As in Part I, the covariates are simulated under the strategy, and the hazards are evaluated along the simulated paths.
+
+In the following simulation, $L_t$ is a marker of disease severity. Higher severity increases the probability of treatment and the risk of death, treatment lowers later severity, and patients tend to stay on treatment once they have started it.
+
+**Box 6.17:** Simulating time-to-event data with a time-varying treatment and confounder
+
+### R
+```r
+set.seed(123)
+n_tv <- 5000
+K_tv <- 5
+L_mat <- A_mat <- Y_mat <- matrix(NA, n_tv, K_tv)
+alive <- rep(TRUE, n_tv)
+
+for (t in 1:K_tv) {
+  L_prev <- if (t == 1) rep(0, n_tv) else L_mat[, t - 1]
+  A_prev <- if (t == 1) rep(0, n_tv) else A_mat[, t - 1]
+  i <- which(alive)
+  L_mat[i, t] <- rnorm(length(i), 0.6 * L_prev[i] - 0.5 * A_prev[i])
+  A_mat[i, t] <- rbinom(length(i), 1, plogis(-1 + 0.5 * L_mat[i, t] + 2 * A_prev[i]))
+  Y_mat[i, t] <- rbinom(length(i), 1,
+                        plogis(-2.5 + 0.6 * L_mat[i, t] - 0.4 * A_mat[i, t]))
+  alive[i] <- Y_mat[i, t] == 0
+}
+
+# Person-time format: the matrices are read by column, so id varies fastest
+lag_mat <- function(m) cbind(0, m[, -K_tv])
+tv <- data.frame(id = rep(1:n_tv, times = K_tv), t = rep(1:K_tv, each = n_tv),
+                 L = c(L_mat), A = c(A_mat), Y = c(Y_mat),
+                 L_prev = c(lag_mat(L_mat)), A_prev = c(lag_mat(A_mat)))
+tv <- tv[!is.na(tv$Y), ]                 # keep the intervals at risk
+tv <- tv[order(tv$id, tv$t), ]
+head(tv)
+```
+
+### Stata
+```stata
+clear all
+set seed 123
+set obs 5000
+generate id = _n
+expand 5
+bysort id: generate t = _n
+foreach v in L A Y L_prev A_prev {
+  generate double `v' = .
+}
+generate byte alive = 1
+sort id t
+forvalues s = 1/5 {
+  quietly {
+    by id: replace L_prev = cond(`s' == 1, 0, L[_n-1]) if t == `s'
+    by id: replace A_prev = cond(`s' == 1, 0, A[_n-1]) if t == `s'
+    by id: replace alive  = alive[_n-1] == 1 & Y[_n-1] == 0 if t == `s' & `s' > 1
+    replace L = rnormal(0.6 * L_prev - 0.5 * A_prev, 1) if t == `s' & alive
+    replace A = rbinomial(1, invlogit(-1 + 0.5 * L + 2 * A_prev)) if t == `s' & alive
+    replace Y = rbinomial(1, invlogit(-2.5 + 0.6 * L - 0.4 * A)) if t == `s' & alive
+  }
+}
+keep if alive                            // keep the intervals at risk
+drop alive
+list id t L A Y in 1/8
+```
+
+We compare the strategies "always treat" and "never treat" over five intervals.
+
+**Box 6.18:** Parametric g-formula for a sustained treatment strategy
+
+### R
+```r
+gform_tv <- function(d, a, M = 10) {
+  # Models for the covariate and for the hazard
+  mod_L <- lm(L ~ L_prev + A_prev, data = d, subset = t > 1)
+  mod_Y <- glm(Y ~ A + L + factor(t), family = binomial, data = d)
+  # Baseline covariates: M copies of the observed values
+  L <- rep(d$L[d$t == 1], M)
+  S <- rep(1, length(L))
+  out <- numeric(K_tv)
+  for (s in 1:K_tv) {
+    if (s > 1)                           # simulate L under the strategy
+      L <- rnorm(length(L), predict(mod_L, data.frame(L_prev = L, A_prev = a)),
+                 sigma(mod_L))
+    h <- predict(mod_Y, data.frame(A = a, L = L, t = s), type = "response")
+    S <- S * (1 - h)                     # individual survival
+    out[s] <- mean(S)                    # average at time s
+  }
+  out
+}
+set.seed(123)
+round(rbind(always = gform_tv(tv, 1), never = gform_tv(tv, 0)), 3)
+
+# Naive analyses for comparison
+# (a) Model conditional on current severity, standardized over the observed L
+mod_naive <- glm(Y ~ A + L + factor(t), family = binomial, data = tv)
+h_std <- function(a) tapply(predict(mod_naive, transform(tv, A = a),
+                                    type = "response"), tv$t, mean)
+c(conditional = prod(1 - h_std(1)) - prod(1 - h_std(0)))
+# (b) Crude comparison by current treatment
+h_crude <- tapply(tv$Y, list(tv$A, tv$t), mean)
+c(crude = prod(1 - h_crude["1", ]) - prod(1 - h_crude["0", ]))
+```
+
+### Stata
+```stata
+* Models for the covariate and for the hazard
+quietly regress L L_prev A_prev if t > 1
+estimates store mL
+local sd = e(rmse)
+quietly logit Y A L i.t
+estimates store mY
+
+preserve
+  * Baseline covariates: 10 copies of the observed values
+  keep if t == 1
+  keep id L
+  expand 10
+  generate double S0 = 1
+  generate double S1 = 1
+  generate double L_start = L
+  foreach v in A A_prev L_prev t {
+    generate double `v' = .
+  }
+  forvalues a = 0/1 {
+    quietly replace L = L_start
+    quietly replace A = `a'
+    quietly replace A_prev = `a'
+    forvalues s = 1/5 {
+      quietly replace t = `s'
+      if `s' > 1 {                       // simulate L under the strategy
+        quietly replace L_prev = L
+        quietly estimates restore mL
+        quietly predict double mu, xb
+        quietly replace L = rnormal(mu, `sd')
+        drop mu
+      }
+      quietly estimates restore mY
+      quietly predict double h, pr
+      quietly replace S`a' = S`a' * (1 - h)     // individual survival
+      drop h
+      quietly summarize S`a', meanonly          // average at time s
+      display "a = `a', t = `s': S = " %5.3f r(mean)
+    }
+  }
+restore
+```
+
+The estimated survival after five intervals is 0.803 under "always treat" and 0.631 under "never treat", a difference of 0.172. The true values are 0.798, 0.631, and 0.168. Two simpler analyses fail in different ways. Adjusting for current severity gives a difference of 0.102: it controls the confounding, but discards the benefit that treatment achieves by lowering later severity. The crude comparison by current treatment gives 0.042, because treated patients are sicker.
+
+The alternative is to weight. Patients are followed for as long as they comply with the strategy, are *artificially censored* when they deviate from it, and those who remain are weighted by the inverse probability of having complied, given their covariate history.
+
+**Box 6.19:** Artificial censoring and weighting for a sustained treatment strategy
+
+### R
+```r
+# Probability of the treatment received at each time
+mod_At <- glm(A ~ L + A_prev, family = binomial, data = tv)
+p <- predict(mod_At, type = "response")
+tv$p_obs <- ifelse(tv$A == 1, p, 1 - p)
+tv$w     <- 1 / ave(tv$p_obs, tv$id, FUN = cumprod)
+
+ipw_tv <- function(a, weighted = TRUE) {
+  # Keep the intervals up to the first deviation from the strategy
+  d <- tv[ave(as.numeric(tv$A == a), tv$id, FUN = cumprod) == 1, ]
+  if (!weighted) d$w <- 1
+  cumprod(1 - tapply(d$w * d$Y, d$t, sum) / tapply(d$w, d$t, sum))
+}
+round(rbind(always = ipw_tv(1), never = ipw_tv(0)), 3)
+c(weighted   = ipw_tv(1)[[5]] - ipw_tv(0)[[5]],
+  unweighted = ipw_tv(1, FALSE)[[5]] - ipw_tv(0, FALSE)[[5]])
+```
+
+### Stata
+```stata
+* Probability of the treatment received at each time
+quietly logit A L A_prev
+predict double p, pr
+generate double p_obs = cond(A == 1, p, 1 - p)
+bysort id (t): generate double w = exp(-sum(ln(p_obs)))
+
+* Keep the intervals up to the first deviation from the strategy
+bysort id (t): generate byte dev1 = sum(A != 1)
+bysort id (t): generate byte dev0 = sum(A != 0)
+forvalues a = 0/1 {
+  preserve
+    keep if dev`a' == 0
+    collapse (mean) h = Y [aw = w], by(t)
+    generate double S`a' = exp(sum(ln(1 - h)))
+    list t S`a'
+  restore
+}
+```
+
+The weighted estimate is 0.773 under "always treat" and 0.638 under "never treat", a difference of 0.135. Without the weights the difference is only 0.087. Weighting is less precise than the g-formula here, because only 189 patients had been treated in every interval and were still at risk in the last one. In a bootstrap of patients with 200 samples, the 95% CI was 0.064 to 0.204 for weighting and 0.151 to 0.200 for the g-formula. Both contain the true value. The g-formula obtains its precision from its models, and is only as reliable as they are.
+
+This is the simplest case of **clone-censor-weight** [@Hernan2020]. When the strategies cannot be told apart at time zero, as in "start chemotherapy within six months of diagnosis" versus "do not start it within six months", every patient is copied (*cloned*) and assigned to both strategies, each clone is censored when it deviates from its strategy, and the weights correct for this artificial censoring. No patient is classified by using future information, so there is no immortal time bias. Because each patient appears more than once, confidence intervals should come from a bootstrap of patients. A related approach is to emulate a sequence of trials, one starting at each time point; @keogh2023 compare it with MSMs.
+
+If there is loss to follow-up as well, the censoring weights of the previous sections multiply the treatment weights. The doubly robust analysis of sustained strategies is available in the `ltmle` package, which applies the backward recursion of Box 6.8 to survival data.
+
+**Box 6.20:** TMLE for a sustained treatment strategy using the ltmle package
 
 ### R
 ```r
 library(ltmle)
 
-# Simulate survival data compatible with ltmle
-set.seed(123)
-n <- 300
-W1 <- rnorm(n)
-W2 <- rbinom(n, 1, 0.5)
-A <- rbinom(n, 1, plogis(0.5 * W1 + 0.3 * W2))
-Y1 <- rbinom(n, 1, plogis(-2 + 0.8 * A + 0.4 * W1))
-C1 <- rbinom(n, 1, 0.1)  # 10% censoring at t=1
-Y2 <- rbinom(n, 1, plogis(-2 + 0.8 * A + 0.4 * W1 + 0.1))
-C2 <- rbinom(n, 1, 0.1)
+# Wide format, columns in time order: L1, A1, Y1, L2, A2, Y2, ...
+# After the event, the later Y must be 1 (the event has already happened)
+Y_wide <- t(apply(ifelse(is.na(Y_mat), 1, Y_mat), 1, cummax))
+wide <- do.call(cbind, lapply(1:K_tv, function(t)
+  setNames(data.frame(L_mat[, t], A_mat[, t], Y_wide[, t]), paste0(c("L", "A", "Y"), t))))
 
-ltmle_data <- data.frame(W1, W2, A,
-                         C1 = C1, L1 = Y1,
-                         C2 = C2, Y2 = Y2)
+fit <- ltmle(data = wide,
+             Anodes = paste0("A", 1:K_tv),
+             Lnodes = paste0("L", 2:K_tv),
+             Ynodes = paste0("Y", 1:K_tv),
+             survivalOutcome = TRUE,
+             abar = list(rep(1, K_tv), rep(0, K_tv)))   # always versus never treat
+summary(fit)
 
-# Static intervention A = 1
-ltmle_fit <- ltmle(data = ltmle_data,
-                   Anodes = "A",
-                   Cnodes = c("C1", "C2"),
-                   Lnodes = "L1",
-                   Ynodes = "Y2",
-                   survivalOutcome = FALSE,
-                   abar = 1)
-
-summary(ltmle_fit)
+# With loss to follow-up, add one censoring column per interval, coded with
+# BinaryToCensoring(is.censored = ...), and list these columns in Cnodes.
 ```
 
 ### Stata
 ```stata
-* TMLE for survival data is available in R via the ltmle package.
-* Stata users can adapt the pooled TMLE algorithm shown in Box 6.14
-* using logit, predict, and manual clever covariate construction.
-* The targeting step uses the same fluctuation approach (offset + clever covariate)
-* described in the LTMLE section (Box 6.8).
+* TMLE for time-varying treatments and survival outcomes is available in R via
+* the ltmle package. In Stata, the backward recursion of Box 6.8 can be applied to
+* the event indicators, setting the prediction to 1 for individuals who have
+* already had the event.
 ```
 
-This returns survival probability estimates under the static intervention, along with standard errors and confidence intervals based on the efficient influence function.
+With `survivalOutcome = TRUE`, the estimates refer to the *risk* of the event by the end of follow-up, so survival is one minus the reported value.
+
+### Reporting a Causal Survival Analysis
+
+The following items allow a reader to judge a causal claim about a time-to-event outcome:
+
+- **Estimand and target trial:** the strategies, time zero, the time horizon, and the contrast, on an absolute scale (survival, risk, or RMST differences) and not only as a ratio.
+- **Identification:** the confounders, the reasons why they are considered sufficient, and how competing events are handled.
+- **Positivity and censoring:** the distribution of the weights, any truncation, the effective sample size, and the covariates in the censoring model.
+- **Estimation:** the primary estimator, chosen in advance, and at least one alternative that relies on different models; the learners and the number of folds if machine learning is used; the number and length of the intervals; and how the confidence intervals were computed.
+- **Sensitivity analysis:** how strong unmeasured confounding would have to be to change the conclusion (@sec-sensitivity). The E-value is defined for risk ratios, so it should be computed from the ratio of the risks at a fixed time, and not directly from a hazard ratio unless the event is rare.
+- **Reproducibility:** the code.
 
 ## Conclusion
 
-Causal inference with longitudinal data presents unique challenges: time-varying confounders affected by prior treatment cannot be handled by standard regression methods without introducing bias. This chapter has introduced three complementary approaches for this setting.
+Causal inference with longitudinal data presents unique challenges: time-varying confounders affected by prior treatment cannot be handled by standard regression methods without introducing bias, and incomplete follow-up adds a second source of selection. This chapter has introduced three complementary approaches, and has applied them to outcomes measured at the end of follow-up and to survival times.
 
-Marginal structural models (MSMs) use inverse probability of treatment weighting to estimate the marginal causal effect of a treatment sequence, breaking the feedback between confounders and treatment. The parametric g-formula for survival data estimates counterfactual survival curves by modeling the conditional hazard at each time point. Longitudinal TMLE (LTMLE) combines the double robustness and efficiency of TMLE with the flexibility to handle time-varying treatments and confounders, providing the strongest theoretical guarantees.
+The g-formula models the outcome and the covariates, and simulates what would happen under each treatment strategy. Weighting models the treatment and censoring processes, and creates a pseudo-population in which neither depends on the measured confounders; MSMs summarize the resulting effects. Doubly robust methods, including LTMLE, combine both and remain consistent if one of the two sets of models is correct.
 
 Key takeaways from this chapter:
-- Time-varying confounding affected by prior treatment (treatment-confounder feedback) invalidates standard regression adjustment.
-- MSMs with IPW create a pseudo-population where treatment is independent of confounders at each time point.
-- Stabilized weights reduce the variance of IPW estimators in longitudinal settings.
-- Doubly robust methods (AIPTW, LTMLE) protect against model misspecification by combining outcome and treatment models.
-- The parametric g-formula for survival estimates counterfactual survival curves under static or dynamic interventions.
-- LTMLE provides doubly-robust, semiparametric efficient estimates for longitudinal causal effects.
-- Inverse probability of censoring weighting (IPCW) is essential when follow-up is incomplete.
 
-All three methods require careful attention to the positivity assumption, correct model specification, and the handling of censoring. When applied rigorously, they enable credible causal conclusions from complex longitudinal observational data.
+- Time-varying confounding affected by prior treatment (treatment-confounder feedback) invalidates standard regression adjustment.
+- In the longitudinal g-formula, covariates are simulated under the strategy, not fixed at their observed values.
+- Stabilized weights reduce the variance of MSMs, but any baseline covariate in the numerator must also be in the MSM.
+- Doubly robust methods protect against misspecification of one set of models, not of all of them; Super Learner reduces the risk of misspecifying all of them.
+- For survival outcomes, differences in survival, in cumulative incidence, or in RMST are easier to interpret causally than hazard ratios.
+- Defining the target trial first, with eligibility, assignment, and follow-up starting together, prevents immortal time bias.
+- Censoring weights (IPCW) are needed when loss to follow-up depends on measured prognostic factors, and competing events should not be treated as ordinary censoring.
+
+All these methods require positivity and no unmeasured confounding. When applied rigorously, and accompanied by the sensitivity analyses of @sec-sensitivity, they enable credible causal conclusions from complex longitudinal observational data.
 
 ## Glossary
+
+**AIPTW**
+:   Augmented Inverse Probability of Treatment Weighting, a doubly robust estimator that combines IPTW with outcome regression predictions.
 
 **Censoring**
 :   The loss of follow-up information before the outcome is observed; right censoring is the most common form in survival analysis.
 
+**Clone-censor-weight**
+:   A method to compare strategies that cannot be distinguished at time zero: each individual is copied to every strategy, copies are censored when they deviate, and the remaining ones are weighted.
+
 **Competing risk**
 :   An event whose occurrence precludes the occurrence of the primary event of interest.
 
+**Cumulative incidence function (CIF)**
+:   The probability of experiencing a specific event by time $t$ in the presence of competing events.
+
+**Effective sample size**
+:   The size of an unweighted sample with approximately the same precision as the weighted sample, $(\sum w)^2 / \sum w^2$.
+
 **G-computation**
-:   Another name for the g-formula; see glossary in Chapter 3.
+:   Another name for the g-formula; see glossary in @sec-g-formula.
+
+**Hazard (discrete time)**
+:   The probability of having the event during an interval among those who are event-free and uncensored.
+
+**Immortal time bias**
+:   Bias that arises when treatment groups are defined using information from after the start of follow-up, so that part of the follow-up of the treated is guaranteed to be event-free.
 
 **IPCW**
-:   Inverse Probability of Censoring Weighting---a method that reweights observations to account for informative censoring.
+:   Inverse Probability of Censoring Weighting, a method that reweights observations to account for censoring that depends on measured factors.
+
+**Iterated conditional expectations**
+:   A representation of the g-formula as a sequence of regressions, fitted from the last time point to the first.
 
 **LTMLE**
-:   Longitudinal Targeted Maximum Likelihood Estimation---an extension of TMLE for settings with time-varying treatments and confounders.
+:   Longitudinal Targeted Maximum Likelihood Estimation, an extension of TMLE for settings with time-varying treatments and confounders.
 
 **MSM**
-:   Marginal Structural Model---a model for the marginal distribution of counterfactual outcomes under a treatment sequence, typically estimated using IPW.
+:   Marginal Structural Model, a model for the mean (or distribution) of the counterfactual outcome as a function of the treatment history, typically estimated using IPTW.
 
-**AIPTW**
-:   Augmented Inverse Probability of Treatment Weighting---a doubly robust estimator that combines IPTW with outcome regression predictions.
+**Person-time format**
+:   A dataset with one row per individual and interval at risk.
+
+**Restricted mean survival time (RMST)**
+:   The mean event-free time up to a fixed horizon, equal to the area under the survival curve.
 
 **Stabilized weights**
-:   IPW weights that include a numerator model (often without time-varying covariates) to reduce variance.
+:   IPTW weights with a numerator model (usually without time-varying covariates) that reduces their variance.
+
+**Target trial**
+:   The hypothetical randomized trial that an observational analysis attempts to emulate.
 
 **Time-varying confounding**
-:   Confounding by a variable that changes over time and is affected by prior treatment.
+:   Confounding by a variable that changes over time; it requires special methods when the variable is also affected by prior treatment.
